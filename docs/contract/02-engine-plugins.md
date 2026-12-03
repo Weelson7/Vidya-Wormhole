@@ -130,8 +130,15 @@ the spare. Every in-process unarchive backend writes members through
 destination) is skipped and counted; a name Windows cannot write (`< > " | ? * :`, control
 characters, device names, a trailing dot or space) is altered to a writable one and recorded in
 `.viwo-names.json` beside the files, so COLLECT gives provenance the archive's own name and the
-round trip writes the member back under it. Every skip, alteration and short read is a note the
-unpack stage says.
+round trip writes the member back under it. A folder whose name a file of the same archive took
+(`x`, then `x/y.txt`; `Data`, then `data/y.txt` on Windows) gets a free name (`x__1/`), recorded
+the same way. A tool that writes names itself (7-Zip, unrar) renames what it would overwrite
+(`-aou`, `-or`), and the members its own listing names that are not written under their name
+are said; a member it wrote under the name of ViWo's own records (`.viwo-names.json`, the export
+map) is kept under another name, so an archive never plants a record ViWo trusts. A zip member
+whose bytes are damaged is skipped and said, the rest comes out; a tool that reports errors
+after writing files keeps those files, its own last lines said. Every skip, alteration and
+short read is a note the unpack stage says.
 
 ## 2.6 Dependencies
 

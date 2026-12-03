@@ -67,11 +67,15 @@ def unpack_forced(rt, archive: Path, out: Path, options: dict, sink, choice) -> 
         raise ViwoError("invalid_request", f"archive not found: {archive}")
     empty_out(out)
     if not slot_id:  # --backend alone: the first bound slot that backend serves
+        if backend_choice in ("main", "spare"):
+            raise ViwoError("invalid_request", f"--backend {backend_choice} needs --slot")
         slot_id = next(
             (s for s, b in sorted(rt.bindings.items()) if backend_choice in (b.main, b.spare)), ""
         )
         if not slot_id:
             raise ViwoError("invalid_request", f"{backend_choice} is bound to no slot")
+    if slot_id in rt.slots and rt.slots[slot_id].family != "unarchive":
+        raise ViwoError("invalid_request", f"{slot_id} is no unarchive slot: unpack takes one")
     backend_id = _backend_for(rt, slot_id, backend_choice)
     rt.temp_root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=rt.temp_root) as tmp:
@@ -88,7 +92,7 @@ def unpack_forced(rt, archive: Path, out: Path, options: dict, sink, choice) -> 
         "archives": 1,
         "files": outcome.files,
         "byBackend": {backend_id: 1},
-        "failures": [],
+        "failures": [f"{archive.name}: {note}" for note in outcome.notes],  # never dropped
         "slot": slot_id,
     }
 

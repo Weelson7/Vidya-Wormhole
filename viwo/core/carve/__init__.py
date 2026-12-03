@@ -17,7 +17,7 @@ from ..pipeline.identify import copy_range
 from . import formats as f
 from . import formats2 as g
 from .seek import find_all
-from .streams import Stream, find_streams, is_text
+from .streams import LIMIT, Stream, find_streams, is_text
 
 SIGNATURES = (  # (needle, offset of the file start relative to the needle, sizer)
     (b"\x89PNG\r\n\x1a\n", 0, f.png),
@@ -123,8 +123,9 @@ def count_embedded(path: Path, cancel) -> int:
     return embedded(path, cancel)[0]
 
 
-def carve_file(path: Path, dest: Path, cancel) -> int:
-    """Embedded files, then compressed streams in the gaps; returns files written."""
+def carve_file(path: Path, dest: Path, cancel, large=None) -> int:
+    """Embedded files, then compressed streams in the gaps; returns files written. Streams too
+    large to inflate in memory: their offsets go into `large`."""
     size = path.stat().st_size
     if size < MIN_SIZE:
         return 0
@@ -133,7 +134,7 @@ def carve_file(path: Path, dest: Path, cancel) -> int:
         dest.mkdir(parents=True, exist_ok=True)
         for hit in hits:
             _copy(fh, hit, dest / f"{path.name}@{hit.offset:08x}{hit.suffix}")
-        streams = find_streams(m, size, [(h.offset, h.size) for h in hits], cancel)
+        streams = find_streams(m, size, [(h.offset, h.size) for h in hits], cancel, large)
         written = len(hits) + sum(_write_stream(s, path.name, dest, cancel) for s in streams)
     if not written:
         dest.rmdir()
@@ -150,6 +151,10 @@ class SignatureCarver(Carver):
 
     def carve(self, path: Path, dest: Path, ctx) -> Outcome:
         try:
-            return Outcome(OutcomeKind.OK, carve_file(path, dest, ctx.cancel))
+            large: list[int] = []
+            written = carve_file(path, dest, ctx.cancel, large)
+            first = f", the first at {large[0]:#x}" if large else ""
+            said = f"{len(large)} compressed stream(s) past {LIMIT >> 20} MiB: not carved{first}"
+            return Outcome(OutcomeKind.OK, written, notes=(said,) if large else ())
         except (OSError, ValueError) as exc:
             return Outcome(OutcomeKind.FAILED, error=str(exc))

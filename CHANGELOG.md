@@ -4,7 +4,26 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
-## 1.46.9 (2026-12-03)
+## 1.46.10 (2026-12-03)
+The ninth feature proof: unpacking, carving and decoding
+(`sqc/proof/features/07-unpack-carve-decode.md`, run on 1.46.7). Every core format came out
+byte-right, the carver found 14 kinds byte-identical with no false positive in 300 MiB of random
+data, and the CLI and the GUI made identical workspaces. What it found is fixed:
+- **An archive holding a file `x` and a member `x/y.txt` (or `Data` and `data/y.txt`) failed
+  whole**, by every backend: the folder takes a free name, recorded for the round trip.
+- **7-Zip and unrar overwrote a member only the case tells apart**, without a word: they rename
+  now, and a member not written under its own name is said (from the tool's own listing).
+- **A member named `.viwo-names.json` became ViWo's names record** and could plant a member
+  name: it is kept under another name.
+- **A damaged zip gave nothing** where most of it was readable: a damaged member is skipped and
+  said; a tool that reports errors after writing files keeps them, its last lines said.
+- **Files no decoder here could read were left in silence** (a decode slot with no backend,
+  video off, `core.decode=off`): each reason is said with how many; a stream too large to carve
+  is said.
+- The forced `viwo unpack --slot/--backend` keeps its notes; a decode slot, `--backend spare`
+  without `--slot` and a file as `--out` are refused as that (they were internal errors); a
+  note is printed as `Note`, not `FAILED`.
+
 The eighth feature proof: binary patch sets (`sqc/proof/features/14-patch-sets.md`, run on
 1.46.6). Every entry kind put exactly the given bytes at the given place and no other byte of
 any file changed; the patched Chocolate Doom showed its new window title. What it found is

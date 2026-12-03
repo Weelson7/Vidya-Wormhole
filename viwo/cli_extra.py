@@ -33,6 +33,8 @@ def context_factory(rt, root: Path, work: Path, options: dict, sink):
 
 def empty_out(out: Path) -> None:
     """`viwo unpack --out`: a new or empty folder, so nothing of the user's is mixed in."""
+    if out.exists() and not out.is_dir():
+        raise ViwoError("invalid_request", f"{out} is a file: --out is a folder")
     if out.exists() and any(out.iterdir()):
         raise ViwoError("refused", f"{out} is not empty")
 

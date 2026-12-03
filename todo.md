@@ -315,6 +315,12 @@ an option, or turn it into a warning.
   mid-instruction; after an update the copy's set file is its AOB form; a job that finishes
   although CANCEL was pressed reads CANCELLED (core/jobs.py); `asm` on a non-PE file and other
   small wording.
+- [ ] 07: the GUI's EXTRACT has no control for `core.decode` / `core.decode_video` (the API takes
+  them); its live counters end wrong (FILES SCANNED, FILES DECODED); a successful fallback is
+  missing from the result's warnings and shows at error level in the GUI log; Ctrl+C in a
+  large carve waits for the scan (5 s on 600 MiB); two `viwo unpack` into one new `--out` at
+  once both write; a killed `viwo unpack` leaves its temp folder; a damaged tar still gives
+  nothing; tool messages and small wording (`0 embedded file(s)` before `Carved 3`).
 - [ ] 03: a duplicate whose name differs only in case is recorded in provenance as
   `png/tex.png` while the file on disk is `Tex.png`.
 - [ ] 03: not proven: a child tool killed by a cancel mid-archive (needs a fixture that keeps

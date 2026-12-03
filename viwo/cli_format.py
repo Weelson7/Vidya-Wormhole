@@ -101,12 +101,14 @@ def extraction(data: dict) -> str:
 
 
 def unpack(data: dict) -> str:
+    """An archive that failed, or a note of one that came out (a skip, a rename)."""
     backends = ", ".join(f"{k} x{v}" for k, v in data["byBackend"].items())
-    lines = [
-        f"Unpacked {data['archives']} archive(s), {data['files']} file(s) -> {data['out']}",
-        f"Backends: {backends}",
+    head = f"Unpacked {data['archives']} archive(s), {data['files']} file(s) -> {data['out']}"
+    marks = (": failed: ", ": unavailable: ", ": needs_key: ", ": nesting deeper")
+    said = [
+        f"{'FAILED  ' if any(m in f for m in marks) else 'Note    '}: {f}" for f in data["failures"]
     ]
-    return "\n".join(lines + [f"FAILED  : {f}" for f in data["failures"]])
+    return "\n".join([head, f"Backends: {backends}", *said])
 
 
 def _mb(size: int) -> str:
@@ -261,11 +263,7 @@ FORMATTERS: dict[str, Any] = {
         [f"Installed: {', '.join(d['installed']) or 'nothing'}"]
         + ([f"Into     : {d['where']}"] if d.get("where") and d["installed"] else [])
         + [f"FAILED {k}: {v}" for k, v in d["failed"].items()]
-        + (
-            ["Try again: `viwo install <id>` (downloads resume from scratch)"]
-            if d["failed"]
-            else []
-        )
+        + (["Try again: `viwo install <id>` (downloads resume from scratch)"] * bool(d["failed"]))
     ),
     "detect": detect,
     "survey": survey,

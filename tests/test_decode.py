@@ -173,6 +173,7 @@ class DecodeStageTests(unittest.TestCase):
             with (
                 mock.patch.object(decode, "_wanted", return_value={".wem": "decode.audio"}),
                 mock.patch.object(decode, "_decode_files", side_effect=never),
+                mock.patch.object(decode, "unserved", return_value={}),
             ):
                 decode.decode_all(run, ws, collected)
             self.assertEqual(logs, ["1 empty file(s) not decoded, e.g. wem/empty.wem"])

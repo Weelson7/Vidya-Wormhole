@@ -21,6 +21,7 @@ MIN_OUT = 64
 MAX_STREAMS = 50_000
 TOTAL = 1 << 30  # inflated bytes per input file (zip-bomb guard)
 TEXT_BYTES = frozenset(range(32, 127)) | {9, 10, 13}
+TOO_LARGE = "too large"  # what inflate answers for a stream past LIMIT
 
 
 def is_text(data: bytes) -> bool:
@@ -70,15 +71,18 @@ def inflate(m, start: int, end: int, kind) -> Stream | None:
             total += len(piece)
     except Exception:  # zlib.error, zstd.ZstdError, lz4 RuntimeError: not a stream after all
         return None
-    if not d.eof or total < MIN_OUT or total > LIMIT:
+    if total > LIMIT:  # a stream too large to keep in memory: the caller says so
+        return TOO_LARGE
+    if not d.eof or total < MIN_OUT:
         return None
     consumed = min(pos, end) - start - len(d.unused_data or b"")
     return Stream(start, consumed, b"".join(parts))
 
 
-def find_streams(m, size: int, taken: list[tuple[int, int]], cancel):
+def find_streams(m, size: int, taken: list[tuple[int, int]], cancel, large=None):
     """Yield streams outside the taken (offset, size) ranges, earliest first, one at a time
-    (callers write and drop each), up to TOTAL inflated bytes per input file."""
+    (callers write and drop each), up to TOTAL inflated bytes per input file. The offsets of
+    streams that inflate past LIMIT go into `large` (never silent: they are not carved)."""
     taken = sorted(taken)
     edges = [o for o, _ in taken]
 
@@ -95,6 +99,9 @@ def find_streams(m, size: int, taken: list[tuple[int, int]], cancel):
         if pos < covered:
             continue
         stream = inflate(m, pos, size, kind)
-        if stream is not None:
+        if stream is TOO_LARGE:
+            large = large if large is not None else []
+            large.append(pos)
+        elif stream is not None:
             found, covered, total = found + 1, pos + stream.consumed, total + len(stream.data)
             yield stream

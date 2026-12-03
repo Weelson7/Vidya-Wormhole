@@ -96,8 +96,8 @@ def _tally(run, report: CarveReport, job: tuple, result: tuple) -> None:
     report.scanned += 1
     if outcome.fallback:
         run.log(f"{path.name}: {outcome.fallback}", "carve", "warn")
-    for note in outcome.notes:  # what a supplementing spare added (doc 8.2): never silent
-        run.log(f"{path.name}: {note}", "carve")
+    for note in outcome.notes:  # a stream left out, what a supplementing spare added: said
+        run.log(f"{path.name}: {note}", "carve", "warn")
     if not outcome.ok or not outcome.files:
         shutil.rmtree(dest, ignore_errors=True)  # nothing of it is collected
     if not outcome.ok:

@@ -55,6 +55,9 @@ under `failover`. Only the families that write a folder of files take it (`unarc
 `export`, `carve`, `decode`); on another slot (a packer writing one container, a probe) it is a
 boot problem and `failover` is used. Outcome kinds (`OutcomeKind`): `ok`, `unavailable`
 (retry), `failed` (retry; a backend exception counts as failed), `needs_key` (never retried).
+A file a decoder exists for but the run does not decode (its slot has no backend here, video
+left off) is a warning per reason with how many; `core.decode=off` is said. A compressed stream
+the carver finds that inflates past 64 MiB is not carved, and said.
 
 **A fresh folder per attempt** (`run_with_failover(binding, backends, call, *, into, cancel)`,
 both keywords required). `into` is the folder the call writes: it is emptied before every

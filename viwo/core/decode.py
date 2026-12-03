@@ -156,6 +156,9 @@ class PillowProbe(Prober):
         return Outcome(OutcomeKind.OK, 1, notes=facts)
 
 
+from .decode_said import said, unserved  # noqa: E402  (never silent: what is not decoded)
+
+
 def decoders() -> list:
     """Every core decode/probe backend (doc 8.4)."""
     kinds = (VgmstreamCli, FfmpegDecode, FfmpegImage, PillowImage, FfmpegVideo, BinkGame)
@@ -285,8 +288,10 @@ def decode_all(run, workspace: Path, collected) -> None:
     files no backend could decode become one warning per slot there."""
     ctx = run.ctx("core")
     if not option_bool(ctx.options, "decode", True):
+        run.log("Decoding is off (core.decode=off): every file is kept as it came out", "decode")
         return
     wanted = _wanted(run, ctx.options)
+    said(run, collected, unserved(run, ctx.options, wanted))
     todo = _todo(run, workspace, collected, wanted)
     if not todo:
         return
