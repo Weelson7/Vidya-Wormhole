@@ -250,10 +250,10 @@ def strict_check(app: App) -> list[str]:
     return strict_problems(app.rt)
 
 
-def serve(
-    ini: Path | None = None, host: str | None = None, port: int | None = None, browser: bool = True
-) -> int:
-    app = get_app(ini)
+def serve(ini=None, host: str | None = None, port: int | None = None, browser=True, again=None):
+    """`again()` boots the runtime the command line asked for (its global flags), at start and
+    after every reload; without it the ini alone decides."""
+    app = get_app(ini, again)
     if app.rt.config.strict_preflight and (missing := strict_check(app)):
         print("viwo: strict_preflight is on and these formats have no tool:", flush=True)
         print("\n".join(f"  {m}" for m in missing), flush=True)

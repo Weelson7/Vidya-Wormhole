@@ -108,6 +108,19 @@ def _apply_overrides(config, overrides: tuple[dict, dict]) -> None:
         config.slots[slot], config.sources[f"slots.{slot}"] = pair, "cli"
 
 
+FEATURES = ("extraction", "sorting", "merger", "analysis", "capture")
+
+
+def _not_taken(config) -> list[str]:
+    """Never silent: a feature name nothing answers to (a typing slip switches every feature
+    off), and `generic = off` (it is always on: it is what takes a game no engine claims)."""
+    odd = [f for f in config.features if f not in FEATURES]
+    notes = [f"unknown feature {f!r} ignored (features: {', '.join(FEATURES)})" for f in odd]
+    if config.plugins.get("generic") is False:
+        notes.append("generic = off ignored: the generic plugin is always on")
+    return notes
+
+
 def _plugins(config, os_id: str, home) -> tuple[dict, list[str]]:
     """The enabled plugins, configured with their options; what could not be is said. A path
     option of the ini is relative to the ini's folder, like every path there (doc 9.4)."""
@@ -133,6 +146,12 @@ def boot(
     features: tuple[str, ...] | None = None,
     overrides: tuple[dict, dict] | None = None,
 ) -> Runtime:
+    if ini_path is not None and not Path(ini_path).is_file():  # named and not there: said
+        raise ViwoError(
+            "invalid_request",
+            f"startup ini not found: {ini_path}",
+            hint="name an existing file, or leave --ini out for the built-in defaults",
+        )
     config = load_ini(ini_path if ini_path is not None else DEFAULT_INI)
     if profile:
         _apply_profile(config, profile)
@@ -140,6 +159,7 @@ def boot(
     _apply_overrides(config, (plugins_cli, slots_cli))
     if features is not None:  # `--features` (doc 9.1 value source cli) over [startup] features
         config.features, config.sources["startup.features"] = tuple(features), "cli"
+    config.problems += _not_taken(config)
     home = thirdparty.home_of(config)
     thirdparty.activate(home)  # pinned Python packages installed under third_party/python
     tools = {**thirdparty.found_tools(home), **config.tools}  # the ini wins over third_party/

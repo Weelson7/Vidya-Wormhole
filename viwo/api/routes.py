@@ -5,7 +5,7 @@ Every response is the doc 12.3b envelope with an HTTP status from the error code
 
 from viwo.contracts.errors import Envelope, ViwoError
 from viwo.contracts.pipeline import ExtractionMode, ExtractionRequest, MixedPolicy
-from viwo.core.pipeline.probe import FolderProbe
+from viwo.core.pipeline.probe import FolderProbe, said
 from viwo.core.pipeline.runner import detect_all
 from viwo.core.pipeline.select import select_plugins
 from viwo.core.wiring.conformance import capabilities_of
@@ -62,9 +62,10 @@ def _detect(data: dict) -> dict:
     """Dry run (doc 4.1): every plugin's detection plus the selection for each mode."""
     game = path_param(data, "gamePath")
     if game is None or not game.is_dir():
-        raise ViwoError("invalid_request", f"game folder not found: {game}")
-    rt = get_app().rt
-    found = detect_all(rt, FolderProbe(game))
+        given = str(data.get("gamePath") or "").strip() or "(none given)"
+        raise ViwoError("invalid_request", f"game folder not found: {given}", hint="absolute")
+    rt, probe = get_app().rt, FolderProbe(game)
+    found = detect_all(rt, probe)
     priorities = {pid: p.manifest.priority for pid, p in rt.plugins.items()}
     ranked = list(found.values())
 
@@ -86,7 +87,8 @@ def _detect(data: dict) -> dict:
         },
     }
     detections = {k: v.to_legacy_dict() for k, v in found.items()}
-    return {"detections": detections, "auto": modes["auto"], "modes": modes}
+    warnings = said(probe, found)
+    return {"detections": detections, "auto": modes["auto"], "modes": modes, "warnings": warnings}
 
 
 def _job(job_id: str, query: dict) -> dict:

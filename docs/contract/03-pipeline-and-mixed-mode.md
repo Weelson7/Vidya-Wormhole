@@ -50,7 +50,9 @@ first, before any lock, claim, copy or work: the extraction's and the capture's 
 patched copy of repack, patch, mod apply and the runtime agents (`roundtrip.prepare_copy`, also
 when it reuses a copy), the analysis workspace (`analysis._pick`, the gate of every analysis
 run and handoff), the attach tools' workspace and every dynamic run's `.runtime/`. The folder
-must not be the game folder, lie inside it or hold it (a workspace that held the game would
+must not be the game folder, lie inside it or hold it, compared as folders on disk and not as
+spellings (an extended `\\?\` path, a share of this machine, another case are the same
+folder; a workspace that held the game would
 have it among its groups, which `replace` clears; ViWo's temp folder may hold it). No marker
 switches that off: an install a patched copy was copied over carries `.viwo-patched/` and is
 still the game of the run it is given to. A mod zip is not written into its game, a search
@@ -113,7 +115,9 @@ The `/api/extract` payload maps onto it (`viwo/api/app.py`): `gamePath`, `select
   ini decides by switching one plugin off.
 - **Export:** each plugin exports into its own `staging/<id>/`.
 - **Collect:** once, from all source roots (overlaps removed with `os.fs.path_key`) and all
-  staging folders.
+  staging folders. Game files outside every chosen plugin's source roots (a Ren'Py game's
+  engine files beside `game/`) are counted and said with the way to take them (the generic
+  plugin in mixed mode), never left out in silence.
 - **Failure isolation:** a plugin failing in export or verify is recorded in `plugins[].error`
   and its warnings; the others still run. The run succeeds when COLLECT completes.
 - **Result:** `extractorType: "mixed"`; `detection` from the first plugin in run order; one

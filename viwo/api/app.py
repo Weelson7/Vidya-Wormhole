@@ -23,8 +23,8 @@ from viwo.core.workspace import foreign, precheck, workspace_lock
 
 
 class App:
-    def __init__(self, rt: Runtime, ini: Path | None = None) -> None:
-        self.rt, self.ini = rt, ini
+    def __init__(self, rt: Runtime, ini: Path | None = None, again=None) -> None:
+        self.rt, self.ini, self.again = rt, ini, again
         self.server = server = rt.config.server
         self.jobs = JobRunner(hooks=Hooks.of(rt))  # [hooks] around every job (doc 9.5)
         self.workspace = server.workspace
@@ -39,7 +39,7 @@ class App:
 
     def reload(self) -> None:
         """Boot again (after installing a tool) so new tools bind; jobs and workspace stay."""
-        self.rt = boot(self.ini)
+        self.rt = self.again() if self.again else boot(self.ini)
         self.jobs.hooks = Hooks.of(self.rt)
 
     def log(self, line: str) -> None:
@@ -190,10 +190,10 @@ _STATE: dict[str, App] = {}
 _GUARD = threading.Lock()
 
 
-def get_app(ini: Path | None = None) -> App:
+def get_app(ini: Path | None = None, again=None) -> App:
     with _GUARD:
         if "app" not in _STATE:
-            _STATE["app"] = App(boot(ini), ini)
+            _STATE["app"] = App(again() if again else boot(ini), ini, again)
         return _STATE["app"]
 
 
@@ -222,7 +222,7 @@ def failure(error) -> dict:
 def path_param(d: Mapping, key: str) -> Path | None:
     """An absolute path from a request, else None: "" or a relative path would resolve against
     the server's own folder, which a request never names."""
-    raw = str(d.get(key) or "").strip()
+    raw = str(d.get(key) or "").strip().strip('"').strip()  # Explorer's "Copy as path" quotes it
     path = Path(raw).expanduser() if raw else None
     return path if path is not None and path.is_absolute() else None
 
@@ -264,8 +264,11 @@ def request_from_payload(data: Mapping[str, Any], workspace: str = "") -> Extrac
     if mode is None:
         mode = ExtractionMode.MIXED if raw == "mixed" else ExtractionMode.SINGLE
         plugins = plugins if raw == "mixed" else (raw,)
+    game, given = path_param(data, "gamePath"), str(data.get("gamePath") or "").strip()
+    if given and game is None:  # relative: it would be read from the server's own folder
+        raise ViwoError("invalid_request", f"gamePath must be an absolute path: {given}")
     return ExtractionRequest(
-        game_path=str(data.get("gamePath", "")),
+        game_path=given,
         workspace=workspace,
         selected_exts=selected or None,
         mode=mode,

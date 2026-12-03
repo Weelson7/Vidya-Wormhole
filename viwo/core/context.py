@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from viwo.contracts.errors import ViwoError
-from viwo.contracts.plugin import ExtractionContext
+from viwo.contracts.plugin import TRUE_WORDS, ExtractionContext
 from viwo.contracts.types import CancelToken, DetectionResult, Outcome, OutcomeKind
 
 from .pipeline.pool import budget, each
@@ -42,13 +42,40 @@ def core_context(rt, job: str, root: Path, work: Path, sink=None, cancel=None):
     return _with_keys(ctx, rt)
 
 
+FALSE_WORDS = ("off", "false", "0", "no")  # the other reading of a bool option
+
+
+def typed(rt, owner: str, options: dict) -> dict:
+    """Options as their plugin declares them (doc 2.1): a value from the command line or the
+    ini is text, and `raw_lumps=false` must not read as true. A value that is not what its
+    kind takes is refused by name."""
+    plugin = rt.plugins.get(owner)
+    kinds = {o.key: o.kind for o in plugin.manifest.options} if plugin is not None else {}
+    return {key: _as(kinds.get(key), value, f"{owner}.{key}") for key, value in options.items()}
+
+
+def _as(kind: str | None, value, name: str):
+    if not isinstance(value, str) or kind not in ("bool", "int", "float") or value == "":
+        return value
+    text = value.strip().lower()
+    if kind == "bool" and text in (*TRUE_WORDS, *FALSE_WORDS):
+        return text in TRUE_WORDS
+    try:
+        if kind != "bool":
+            return int(text, 0) if kind == "int" else float(text)
+    except ValueError:
+        pass
+    what = "on or off" if kind == "bool" else "a number"
+    raise ViwoError("invalid_request", f"option {name} is {what}, not {value!r}")
+
+
 def for_owner(ctx: ExtractionContext, rt, owner: str, options: dict, **fields):
     """`ctx` as `owner` sees it: staging/<owner>, its ini options with `options` over them, its
     source tag and a placeholder detection; `fields` set the rest (detection, probe...)."""
     view = {
         "staging": ctx.staging / owner,
         "detection": DetectionResult(owner, 0.0, (), owner),
-        "options": {**rt.owner_options(owner), **options},
+        "options": typed(rt, owner, {**rt.owner_options(owner), **options}),
         "source": "core" if owner == "core" else f"plugin:{owner}",
     }
     return _with_keys(replace(ctx, **{**view, **fields}), rt)

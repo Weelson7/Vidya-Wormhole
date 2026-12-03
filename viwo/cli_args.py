@@ -5,14 +5,12 @@ from pathlib import Path
 
 from viwo.contracts.pipeline import (
     CarveMode,
-    ExtractionMode,
-    ExtractionRequest,
     MixedPolicy,
-    OnExisting,
 )
 from viwo.core.capture.policy import CONFIRMATION, DEFAULT_AUTO
 
 from .cli_patch import patch_command
+from .cli_request import options, request  # noqa: F401  (callers use cli_args.options)
 
 EPILOG = """examples:
   viwo survey D:/Games                 what can be pulled from each game (read-only)
@@ -23,7 +21,8 @@ EPILOG = """examples:
   viwo install --game skyrim-se        what an index entry needs (tools, scripts)
   viwo capture D:/Games/Foo --exe Foo.exe --workspace out/foo --confirm
 
-global flags: --ini PATH, --os auto|linux|windows, --features a,b, --json (envelope on stdout),
+global flags: --ini PATH, --os auto|linux|windows, --profile NAME, --features a,b, --json (the
+envelope on stdout),
 --quiet (no progress lines on stderr), --verbose (also the effective ini and bindings);
 before the command, for this run: --plugin ID=on|off, --slot SLOT=MAIN[,SPARE].
 exit codes: 0 ok | 1 failed or not found | 2 bad request or config | 3 refused (folder
@@ -237,7 +236,7 @@ def extract_args(ex: argparse.ArgumentParser) -> None:
     ex.add_argument(
         "--policy",
         choices=[p.value for p in MixedPolicy],
-        default="selected",
+        default=None,
         help="mixed mode: the plugins named, the ones whose detection fired, or all",
     )
     ex.add_argument("--exts", help="comma-separated extensions to keep, e.g. .png,.ogg")
@@ -253,34 +252,4 @@ def extract_args(ex: argparse.ArgumentParser) -> None:
         choices=[c.value for c in CarveMode],
         default="unknown",
         help="find embedded files in blobs: unrecognized files (default), all files, or off",
-    )
-
-
-def options(items: list[str]) -> dict[str, dict[str, str]]:
-    out: dict[str, dict[str, str]] = {}
-    for item in items:
-        owner_key, _, value = item.partition("=")
-        owner, _, key = owner_key.partition(".")
-        out.setdefault(owner, {})[key] = value
-    return out
-
-
-def request(args) -> ExtractionRequest:
-    opts = options(args.option)
-    mode, plugins = ExtractionMode.AUTO, ()
-    if args.plugin:
-        mode, plugins = ExtractionMode.SINGLE, (args.plugin,)
-    elif args.mixed:
-        mode, plugins = ExtractionMode.MIXED, tuple(p.strip() for p in args.mixed.split(","))
-    exts = frozenset(e.strip().lower() for e in args.exts.split(",")) if args.exts else None
-    return ExtractionRequest(
-        str(args.game),
-        str(args.workspace),
-        exts,
-        mode,
-        plugins,
-        MixedPolicy(args.policy),
-        plugin_options=opts,
-        on_existing=OnExisting(args.on_existing),
-        carve=CarveMode(args.carve),
     )

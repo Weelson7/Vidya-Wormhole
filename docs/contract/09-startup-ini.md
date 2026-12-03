@@ -21,7 +21,11 @@ Precedence, lowest to highest:
    over the ini's), `--features a,b`, `--plugin <id>=on|off` and `--slot
    <slot>=<main>[,<spare>]` (both repeatable, for this run only, over the ini and the profile;
    `none` empties a place; an unknown id is said and the default used, as for the ini). After
-   the command word `--slot` and `--plugin` are the command's own options.
+   the command word `--slot` and `--plugin` are the command's own options. `viwo serve`
+   boots its runtime with these flags, at start and after every reload. An `--ini` that is
+   not a file is refused by name (no `--ini`: `startup.ini` beside the command, else the
+   built-in defaults). A feature name nothing answers to is said and ignored, as is
+   `generic = off` (the generic plugin is always on).
 
 The effective configuration, with the source of every value (`default`, `base`, `ini`, `cli`),
 is returned by `viwo --json info` and `GET /api/distro`. `viwo --verbose <command>` also prints it.

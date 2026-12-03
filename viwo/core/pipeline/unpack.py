@@ -115,5 +115,6 @@ def _unpack_one(runtime, match, dest: Path, make_ctx, report: UnpackReport, orig
     report.files += outcome.files
     report.by_backend[used] += 1
     report.origins[dest] = origin
-    ctx.log(f"OK {match.path.name}: {outcome.files} file(s) via {used}", stage="unpack")
+    word = "STOPPED by the cancel," if ctx.cancel.cancelled else "OK"  # a part is not the whole
+    ctx.log(f"{word} {match.path.name}: {outcome.files} file(s) via {used}", stage="unpack")
     return True

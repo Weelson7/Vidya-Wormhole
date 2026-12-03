@@ -51,6 +51,24 @@ def claimed(run, runs) -> frozenset[str]:
     return frozenset(s.lower() for r in decoded for s in plugins[r.plugin_id].claimed_suffixes())
 
 
+def _left_out(run, folders: list[str]) -> None:
+    """Never silent: the game's files outside the folders the chosen plugins collect from (a
+    Ren'Py game's engine files beside `game/`) are counted and said, with the way to get them."""
+    if "." in folders or run.probe is None:
+        return
+    inside = tuple(f"{folder.lower()}/" for folder in folders)
+    left = [rel for low, is_dir, rel in run.probe._rel if not is_dir and not low.startswith(inside)]
+    if left:
+        shown = ", ".join(sorted(left)[:3]) + (" ..." if len(left) > 3 else "")
+        run.log(
+            f"{len(left):,} game file(s) outside {', '.join(folders)} are not collected ({shown}): "
+            "the chosen plugin reads that folder only; `--mixed <plugin>,generic` (MIXED with "
+            "GENERIC in the UI) takes every file",
+            "collect",
+            "warn",
+        )
+
+
 def _game_sources(run, chosen: tuple[str, ...], exclude: frozenset[str]) -> list[Source]:
     probe = FolderProbe(run.game, limit=1)
     roots = {
@@ -58,6 +76,7 @@ def _game_sources(run, chosen: tuple[str, ...], exclude: frozenset[str]) -> list
     }
     outer = [r for r in roots if not any(o != r and o in r.parents for o in roots)]
     labels = {r: r.relative_to(run.game.resolve()).as_posix() for r in outer}
+    _left_out(run, sorted(labels.values()))
     return [
         Source(
             r,

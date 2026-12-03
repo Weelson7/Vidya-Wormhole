@@ -30,7 +30,7 @@ from viwo.cli_extra import (
 from viwo.contracts.errors import Envelope, ViwoError
 from viwo.contracts.pipeline import OnExisting
 from viwo.core.jobs import JobRunner
-from viwo.core.pipeline.probe import FolderProbe
+from viwo.core.pipeline.probe import FolderProbe, said
 from viwo.core.pipeline.runner import detect_all, extract
 from viwo.core.wiring.memory import guard
 
@@ -87,8 +87,9 @@ def _query(rt, args) -> Envelope:
         return Envelope.success({"bindings": rt.info()["slots"], "dependencies": deps}, rt.problems)
     if not args.game.is_dir():
         raise ViwoError("invalid_request", f"game folder not found: {args.game}")
-    found = detect_all(rt, FolderProbe(args.game))
-    return Envelope.success({k: v.to_legacy_dict() for k, v in found.items()})
+    probe = FolderProbe(args.game)
+    found = detect_all(rt, probe)
+    return Envelope.success({k: v.to_legacy_dict() for k, v in found.items()}, said(probe, found))
 
 
 def _verbose_header(rt, args) -> None:
@@ -212,11 +213,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.command is None:
         print(cli_format.WELCOME)
         return 0
-    if args.command == "serve":
-        from viwo.api.server import serve
-
-        return serve(args.ini, args.host, args.port, not args.no_browser)
     try:
+        if args.command == "serve":  # the global flags boot the server's runtime too
+            from viwo.api.server import serve
+
+            where = (args.host, args.port, not args.no_browser)
+            return serve(args.ini, *where, again=lambda: boot_from(args))
         with _only_the_answer(args.json):
             envelope = _run(args, rt)
     except ViwoError as exc:

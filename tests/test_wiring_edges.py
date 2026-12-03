@@ -50,7 +50,7 @@ class ProbeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             found = detect_all(rt, FolderProbe(Path(tmp)))
             self.assertEqual(found["x"].confidence, 0.0)
-            self.assertIn("detect failed: bad marker", found["x"].evidence[0])
+            self.assertRegex(found["x"].evidence[0], "^detect failed: .*bad marker")
             self.assertEqual(_cached(Path(tmp) / "gone.bin", 10, 0, 4, False), b"")
 
 
@@ -71,9 +71,11 @@ class AppTests(unittest.TestCase):
                     answer = app.extract({"gamePath": str(root), "workspace": str(root / "ws")})
             self.assertTrue(answer["needsDecision"])
             self.assertEqual(answer["jobId"], "j1")
-            single = request_from_payload({"gamePath": "g", "extractionType": "unity"}, str(root))
+            single = request_from_payload(
+                {"gamePath": str(root), "extractionType": "unity"}, str(root)
+            )
             mixed = request_from_payload(
-                {"gamePath": "g", "extractionType": "mixed", "plugins": ["unity", "godot"]},
+                {"gamePath": str(root), "extractionType": "mixed", "plugins": ["unity", "godot"]},
                 str(root),
             )
             self.assertEqual((single.plugins, mixed.plugins), (("unity",), ("unity", "godot")))

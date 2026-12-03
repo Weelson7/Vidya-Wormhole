@@ -28,7 +28,12 @@ PluginManifest
 PluginOption { key, label, kind: string|secret|bool|int|float|choice|path, default, choices, help }
 ```
 
-`option_bool(options, key)` is the one reading of a `bool` option (`on/true/1/yes`). Options of
+A plugin gets its options as it declares them, whoever gave them (the ini, `--option`, the API):
+a `bool` is on (`on/true/1/yes`) or off (`off/false/0/no`), an `int` or `float` a number, and a
+value that is neither is refused by name (`option doom.raw_lumps is on or off, not 'maybe'`).
+An option for a plugin that is not loaded, or one its plugin does not declare, is named in the
+run and changes nothing. `option_bool(options, key)` reads a `bool` option that reached a
+plugin as text. Options of
 kind `secret` (Unreal AES key, Godot encryption key, an Android keystore's password) are never
 logged, never written to the ini, and stored as `<secret>` in run records and reports; they are
 given per run (`--option`, the request's `pluginOptions`). What is secret is what the plugin
@@ -78,7 +83,10 @@ Rules:
 ## 2.3 Services core provides
 
 ```text
-GameProbe (FolderProbe)     built once per request, shared by all plugins; bounded file count
+GameProbe (FolderProbe)     built once per request, shared by all plugins; bounded: 200,000
+                            entries, read level by level from the top (what marks an engine
+                            is near the top), a quarter of them at most from any one folder;
+                            a reading cut short is said by detect, the API and the run
   root
   has_name(*names)          case-insensitive basename match
   find(pattern, limit)      case-insensitive glob ("**/*.pak", "*_Data")

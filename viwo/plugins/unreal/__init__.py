@@ -70,7 +70,8 @@ SLOTS = (  # identified by footer / magic only: ".pak" is used by many engines
     SlotDefinition("unarchive.utoc", "unarchive", "unreal", "retoc-legacy", "retoc-unpack"),
 )
 PACK_SLOT = SlotDefinition("pack.upak", "pack", "unreal", "repak-patch")
-MARKERS = ("ue4game", "engine", "ue4prereqsetup_x64.exe", "ueprereqsetup_x64.exe")
+MARKERS = ("ue4game", "ue4prereqsetup_x64.exe", "ueprereqsetup_x64.exe")
+LAYOUT = ("engine/binaries", "engine/content", "*/engine/binaries", "*/engine/content")
 
 
 class UnrealPlugin(EnginePlugin):
@@ -86,8 +87,10 @@ class UnrealPlugin(EnginePlugin):
         strong = bool(evidence)
         if probe.find("*-shipping.exe", limit=1) or probe.find("*-shipping", limit=1):
             evidence.append("Unreal shipping executable")
-        if probe.has_name(*MARKERS):
-            evidence.append("Unreal engine folders")
+        if probe.has_name(*MARKERS) or any(probe.find(part, limit=1) for part in LAYOUT):
+            evidence.append(
+                "Unreal engine folders"
+            )  # Engine/Binaries or Engine/Content, not a name
         score = 0.92 if strong else (0.6 if evidence else 0.0)
         return DetectionResult("unreal", score, tuple(evidence), "unreal")
 

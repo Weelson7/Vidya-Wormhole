@@ -7,6 +7,7 @@ as the game is never written. Where else the user points a workspace, a patched 
 output is the user's call: ViWo keeps no list of games, reads no store's marks and refuses no
 place for what it may be."""
 
+import os
 from pathlib import Path
 
 from viwo.contracts import workspace as ws
@@ -35,16 +36,27 @@ def refuse_writes_inside(game: Path, **targets: Path) -> None:
         _contained(game, target, said, holds=label != "temp_folder")
 
 
+def _same(one: Path, other: Path) -> bool:
+    """The same folder on disk, however each path spells it: an extended path (`\\\\?\\`), a
+    share of this very machine, a substituted drive, another case. A path that is not there
+    is the same as nothing."""
+    try:
+        return one == other or os.path.samefile(one, other)
+    except (OSError, ValueError):
+        return False
+
+
 def _contained(game: Path, target: Path, label: str, holds: bool) -> None:
     root, resolved = game.resolve(), target.resolve()
-    where = "is the game folder" if resolved == root else "is inside the game folder"
-    if resolved == root or root in resolved.parents:
+    at = next((p for p in (resolved, *resolved.parents) if _same(p, root)), None)
+    if at is not None:
+        where = "is the game folder" if at == resolved else "is inside the game folder"
         raise ViwoError(
             "refused",
             f"the {label} ({target}) {where} ({game})",
             hint="choose a location outside the game; ViWo never writes there",
         )
-    if holds and resolved in root.parents:
+    if holds and any(_same(p, resolved) for p in root.parents):
         raise ViwoError(
             "refused",
             f"the game folder ({game}) is inside the {label} ({target})",

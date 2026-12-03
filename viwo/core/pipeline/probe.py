@@ -1,29 +1,51 @@
 """GameProbe implementation: one bounded scan shared by all plugins (doc 2.3)."""
 
 import fnmatch
+import os
+from collections import deque
 from functools import lru_cache
 from pathlib import Path
 
 from viwo.contracts import workspace as ws
 from viwo.contracts.types import DetectionResult
 
+CUT = (  # said wherever a detection is shown (never silent)
+    "the folder has more entries than detection reads ({limit:,}, a quarter of that in any one "
+    "folder): it was read level by level from the top, and what marks an engine only past "
+    "that is not seen"
+)
+
+
+def _listed(folder: Path) -> list[tuple[str, bool]]:
+    """(name, is a folder) of one folder, folders first, by name; a link-like folder is left
+    out (never walked into, as `ws.walk`), an unreadable folder holds nothing."""
+    try:
+        with os.scandir(folder) as rows:
+            found = [(row.name, row.is_dir()) for row in rows]
+    except OSError:
+        return []
+    kept = [(n, d) for n, d in found if not (d and ws.link_like(os.path.join(folder, n)))]
+    return sorted(kept, key=lambda item: (not item[1], item[0].lower()))
+
 
 class FolderProbe:
     def __init__(self, root: Path, limit: int = 200000) -> None:
-        self._root = root
+        self._root, self.limit = root, limit
         # (lowercased relative posix path, is_dir, real relative path): matching is
         # case-insensitive, the paths handed back keep their case (Linux is case-sensitive)
         self._rel: list[tuple[str, bool, str]] = []
         self.truncated = False
-        for dirpath, dirnames, filenames in ws.walk(root):
-            base = Path(dirpath).relative_to(root).as_posix()
-            prefix = "" if base == "." else f"{base}/"
-            entries = [(f"{prefix}{d}".lower(), True, f"{prefix}{d}") for d in dirnames]
-            entries += [(f"{prefix}{f}".lower(), False, f"{prefix}{f}") for f in filenames]
-            self._rel += entries
-            if len(self._rel) >= limit:
-                self.truncated = True
-                break
+        folders = deque([("", root)])  # level by level: an engine's marks are near the top
+        share = max(1, limit // 4)  # no one folder takes the reading from its neighbours
+        while folders and len(self._rel) < limit:
+            prefix, folder = folders.popleft()
+            rows = _listed(folder)
+            self.truncated |= len(rows) > share
+            for name, is_dir in rows[:share]:
+                self._rel.append((f"{prefix}{name}".lower(), is_dir, f"{prefix}{name}"))
+                if is_dir:
+                    folders.append((f"{prefix}{name}/", folder / name))
+        self.truncated |= bool(folders)
         self._names = {rel.rsplit("/", 1)[-1] for rel, _, _ in self._rel}
 
     @property
@@ -105,6 +127,20 @@ def _both(path: Path, length: int, _mtime: int, size: int) -> tuple[bytes, bytes
         return b"", b""
 
 
+FAILED = "detect failed: "
+
+
+def said(probe: FolderProbe, found: dict[str, DetectionResult]) -> list[str]:
+    """What a detection must not keep quiet: a reading cut short, a plugin whose own detection
+    failed (it answers 0 and would otherwise read as "not this engine")."""
+    lines = [CUT.format(limit=probe.limit)] if probe.truncated else []
+    for plugin_id, result in sorted(found.items()):
+        if result.evidence and result.evidence[0].startswith(FAILED):
+            why = result.evidence[0][len(FAILED) :]
+            lines.append(f"plugin {plugin_id} could not detect: {why}")
+    return lines
+
+
 def detect_all(rt, probe: FolderProbe) -> dict[str, DetectionResult]:
     found = {}
     for plugin_id, plugin in rt.plugins.items():
@@ -112,6 +148,6 @@ def detect_all(rt, probe: FolderProbe) -> dict[str, DetectionResult]:
             found[plugin_id] = plugin.detect(probe)
         except Exception as exc:  # detect must never take the run down
             found[plugin_id] = DetectionResult(
-                plugin_id, 0.0, (f"detect failed: {exc}",), plugin_id
+                plugin_id, 0.0, (f"{FAILED}{type(exc).__name__}: {exc}",), plugin_id
             )
     return found

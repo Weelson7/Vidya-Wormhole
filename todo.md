@@ -267,6 +267,19 @@ an option, or turn it into a warning.
   anti-cheat titles), Frida and the worker packages, a network install, a guest OS or a
   LibVMI host, Firefox, a second machine, a frozen build.
 
+### Left by the feature proofs (`sqc/proof/features/`, from 2026-12-03)
+- [ ] 01: EXTRACT keeps the previous game's pick and engine options after DETECTION FAILED or
+  a game change, and RUN stays enabled; for a game with a game plugin (Cyberpunk, Bannerlord)
+  AUTO PICK names only that plugin while the run also uses the engine's, so the missing-tools
+  box leaves the engine's tools out.
+- [ ] 01: `--verbose` prints the ini path and the bindings, not every value with its source
+  (doc 9.1); `--json static` prints text; a command is accepted under the wrong arm
+  (`viwo dynamic detect`); `viwo info` prints its notes twice.
+- [ ] 03: a duplicate whose name differs only in case is recorded in provenance as
+  `png/tex.png` while the file on disk is `Tex.png`.
+- [ ] 03: not proven: a child tool killed by a cancel mid-archive (needs a fixture that keeps
+  7z or vgmstream busy), the BROWSE pickers (a native dialog headless Edge cannot drive).
+
 ### Docs the audit found stale
 - [ ] The coverage figures disagree and are both old (`CONFORMANCE.md` 17.5: 98.6 / 95.3 at
   1.6.23; HANDOFF: 98.2 / 95.0 at 1.20.58). Measure again.

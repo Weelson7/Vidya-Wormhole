@@ -9,7 +9,7 @@ from pathlib import Path
 from viwo import __version__
 from viwo.contracts import workspace as ws
 from viwo.contracts.errors import ViwoError
-from viwo.contracts.pipeline import ExtractionRequest, ExtractionResult
+from viwo.contracts.pipeline import ExtractionMode, ExtractionRequest, ExtractionResult
 from viwo.contracts.plugin import ExtractionContext
 from viwo.contracts.types import CancelToken, DetectionResult, ProgressEvent, ProgressSink
 
@@ -82,6 +82,34 @@ class Run:
         return for_owner(base, self.rt, owner, options, **extra)
 
 
+def _asked_for(rt, request: ExtractionRequest) -> None:
+    """What the request names must exist before a workspace is claimed for it: a plugin that
+    is not loaded is refused here, not after the folder was made."""
+    wanted = request.mode in (ExtractionMode.SINGLE, ExtractionMode.MIXED)
+    unknown = [p for p in request.plugins if p not in rt.plugins] if wanted else []
+    if unknown:
+        raise ViwoError(
+            "invalid_request",
+            f"unknown or disabled plugin(s): {', '.join(unknown)}",
+            hint=f"enabled plugins: {', '.join(sorted(rt.plugins))}",
+        )
+
+
+def _options_said(run) -> None:
+    """Never silent: an option for a plugin that is not loaded, or one the plugin does not
+    declare (a mistyped name, a secret's too), is named; it changes nothing."""
+    for owner, given in sorted(run.request.plugin_options.items()):
+        plugin = run.rt.plugins.get(owner)
+        if plugin is None and owner != "core":
+            run.log(f"option {owner}.*: no plugin {owner!r} is loaded: ignored", "prepare", "warn")
+            continue
+        known = {o.key for o in plugin.manifest.options} if plugin is not None else set(given)
+        for key in sorted(set(given) - known):
+            names = ", ".join(sorted(known)) or "none"
+            said = f"option {owner}.{key}: {owner} has no such option (it has: {names}): ignored"
+            run.log(said, "prepare", "warn")
+
+
 def extract(
     rt,
     request: ExtractionRequest,
@@ -100,6 +128,8 @@ def extract(
     if target is None:
         raise ViwoError("invalid_request", "no workspace given")
     target = guarded(game, target, temp=rt.temp_root)
+    _asked_for(rt, request)
+    precheck(target, request.on_existing, default_workspace)  # before any file is put there
     with workspace_lock(target):
         precheck(target, request.on_existing, default_workspace)  # ask before announcing work
         tell(sink, f"Preparing workspace {target} ({request.on_existing.value})", "prepare")
@@ -149,6 +179,7 @@ def _skipped(run: Run, chosen) -> set[str]:
 def _stages(run: Run, workspace: Path) -> ExtractionResult:
     rt = run.rt
     run.log(f"Workspace: {workspace}", "prepare")
+    _options_said(run)
     before = snapshot(run.game)
     chosen = _select(run)
     skip = _skipped(run, chosen)

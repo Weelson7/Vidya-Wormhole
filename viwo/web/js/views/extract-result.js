@@ -68,7 +68,7 @@ export function renderResult(host, res) {
 }
 
 const NEXT = {
-  refused: "ViWo only writes into an empty folder or one it created. Use SWITCH (top right) to pick another workspace, or empty this one.",
+  refused: "The message says which rule: never the game's own folder, and no folder holding files ViWo did not write. Use SWITCH (top right) to pick another workspace.",
   invalid_request: "Check the game folder path and the selected mode, then run again.",
   cancelled: "Nothing in the game folder was touched. Run again whenever you are ready.",
 };

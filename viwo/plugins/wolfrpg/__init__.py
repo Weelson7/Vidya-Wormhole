@@ -113,12 +113,16 @@ class WolfRpgPlugin(EnginePlugin):
     manifest = MANIFEST
 
     def detect(self, probe: GameProbe) -> DetectionResult:
-        evidence = []
-        if probe.with_suffix(".wolf")[:1]:
+        evidence, wolves = [], probe.with_suffix(".wolf")[:8]
+        signed = any(probe.head(p, 2) == struct.pack("<H", MAGIC) for p in wolves)
+        if signed:
             evidence.append("Wolf RPG / DXArchive .wolf files")
+        elif wolves:  # keyed archives carry no signature: the name alone is a hint, not proof
+            evidence.append(".wolf files without the DX signature (keyed, or another format)")
         if probe.has_name(*MARKERS):
             evidence.append("Wolf RPG runtime / archive files")
-        score = 0.9 if evidence else 0.0
+        strong = signed or probe.has_name(*MARKERS)
+        score = 0.9 if strong else (0.6 if evidence else 0.0)
         return DetectionResult("wolfrpg", score, tuple(evidence), "wolfrpg")
 
     def slot_definitions(self):

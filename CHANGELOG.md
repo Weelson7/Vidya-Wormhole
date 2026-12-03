@@ -4,6 +4,42 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.46.3 (2026-12-03)
+The first two feature proofs (an agent proving one feature in depth, by the CLI and in the
+GUI: `sqc/proof/features/`): engine detection with the global flags, and the extraction
+pipeline. What they found, fixed.
+- **The guard was bypassed by how a path was spelled.** A workspace inside the game was
+  accepted when either path was written as `\?\C:\...` or as a share of this machine
+  (`\localhost\C$\...`): the run then extracted into the game folder. The folders themselves
+  are compared now, whatever the spelling.
+- **`viwo serve` ignored the global flags**: `--os`, `--profile`, `--features`, `--plugin` and
+  `--slot` never reached the server (also after a reload). A bad ini printed a traceback, and
+  an `--ini` that is not a file silently used the built-in defaults: both are refused by name.
+- **Detection read the first 200,000 entries depth first and said nothing**: an engine marked
+  in a later folder was missed (a WAD beside a folder of 200,001 files read as "generic"). A
+  folder is read level by level, no one folder takes more than a quarter of the reading, and a
+  reading cut short is said by `viwo detect` and the API. A plugin whose own detection failed
+  is named instead of reading as "not this engine".
+- **Files outside the chosen plugin's folder were left out without a word** (a Ren'Py game's
+  executable and engine files beside `game/`): they are counted and said, with the way to
+  take them (`--mixed renpy,generic`).
+- **`--option doom.raw_lumps=false` switched the option on**: a value from the command line or
+  the ini is text. Options are read as their plugin declares them; a value that is not one is
+  refused; an option nobody has, or a plugin that is not loaded, is named.
+- `--plugin` with `--mixed`, `--policy` without `--mixed`, an empty `--mixed` and a malformed
+  `--option` are refused by name; `--exts png` and `.png` are the same; plugin ids are taken
+  in any case.
+- A run refused for its plugin or its folder leaves nothing behind (no claimed folder, no lock
+  file put among the user's files). The API refuses a relative game path instead of reading it
+  from the server's own folder. An archive stopped by a cancel is not announced as `OK`.
+- Detection: a folder merely named `Engine` no longer reads as Unreal; a `*.wolf` file without
+  the DX signature is a hint (0.6), not proof. An unknown feature name is said (it used to
+  switch every feature off); `generic = off` is said to be ignored. The detect table keeps
+  its columns for long plugin ids; a path pasted with its quotes works in the GUI.
+- Left from these two proofs (`todo.md`): the EXTRACT view keeps the previous game's choices
+  after a failed detection; `--verbose` prints less than doc 9.1 says; a duplicate whose name
+  differs only in case is recorded under the other spelling.
+
 ## 1.46.2 (2026-12-03)
 The manual checks of `sqc/` files 11 to 22, run in the real UI and on running programs (49
 checks: headless Edge on a live server, Chocolate Doom under RenderDoc, x64dbg and Cheat

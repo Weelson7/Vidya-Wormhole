@@ -14,10 +14,11 @@ def _bar(value: float, width: int = 20) -> str:
 
 def detect(data: dict) -> str:
     rows = sorted(data.items(), key=lambda kv: -kv[1]["confidence"])
-    lines = ["ENGINE      CONFIDENCE                  EVIDENCE"]
+    wide = max([11, *(len(plugin) for plugin, _ in rows)])
+    lines = [f"{'ENGINE':<{wide}} CONFIDENCE                  EVIDENCE"]
     for plugin, d in rows:
         evidence = ", ".join(d["evidence"]) or "-"
-        lines.append(f"{plugin:<11} {_bar(d['confidence'])} {d['confidence']:.2f}  {evidence}")
+        lines.append(f"{plugin:<{wide}} {_bar(d['confidence'])} {d['confidence']:.2f}  {evidence}")
     return "\n".join(lines)
 
 
