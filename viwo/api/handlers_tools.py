@@ -9,7 +9,7 @@ from viwo.contracts.plugin import option_bool
 from viwo.core import sanitizer, surveys
 from viwo.core.pipeline.guard import guarded
 from viwo.core.preflight import install, preflight
-from viwo.core.roundtrip import repack
+from viwo.core.roundtrip import copy_target, repack
 from viwo.core.roundtrip_plan import MODES
 from viwo.core.sanitizer_rules import collect_rules
 from viwo.core.steps import tell
@@ -128,7 +128,7 @@ def _after_update(app: App, d: dict) -> dict:
         return refused
 
     def run(sink, cancel) -> dict:
-        return {"success": True, **patch_update.update(app.rt, game, out, sink)}
+        return {"success": True, **patch_update.update(app.rt, game, out, sink, cancel)}
 
     return app.locked_job("patch", out, run, game=game)
 
@@ -151,16 +151,17 @@ def apply_patch_set(app: App, d: dict) -> dict:
     out = path_param(d, "out")
     if str(d.get("out") or "").strip() and out is None:
         return failure(ViwoError("invalid_request", "out must be an absolute folder"))
-    if d.get("plan") or out is None:
+    if d.get("plan") or out is None:  # against the copy when out is one: what APPLY meets
+        folder = patchsets.checked_on(game, out)
         return safe(
-            lambda: {"success": True, **patchsets.plan(game, patchsets.load(set_path), app.rt.os)}
+            lambda: {"success": True, **patchsets.plan(folder, patchsets.load(set_path), app.rt.os)}
         )
 
     def run(sink, cancel) -> dict:
-        return {"success": True, **patchsets.apply(app.rt, game, set_path, out, sink)}
+        return {"success": True, **patchsets.apply(app.rt, game, set_path, out, sink, cancel)}
 
-    if isinstance(refused := safe(lambda: guarded(game, out, "patched copy")), dict):
-        return refused  # before the lock file lands in it
+    if isinstance(refused := safe(lambda: copy_target(guarded(game, out, "patched copy"))), dict):
+        return refused  # before the lock file lands in it, in the copy's own words
     return app.locked_job("patch", out, run, game=game)
 
 

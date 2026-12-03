@@ -111,7 +111,7 @@ def _apart(workspace: Path, target: Path) -> None:
     refuse_writes_inside(workspace, **{"patched copy": target})
 
 
-def _copy_target(target: Path) -> None:
+def copy_target(target: Path) -> Path:
     """A patched copy's target: a folder that is new, empty or a ViWo patched copy. Asked before
     any lock file is put there, so a refused folder of the user's is left exactly as it was."""
     if target.exists() and not target.is_dir():
@@ -119,6 +119,7 @@ def _copy_target(target: Path) -> None:
     if target.is_dir() and any(p.name != ws.METADATA_DIR for p in target.iterdir()):
         if not (target / MARKER).is_dir():
             raise ViwoError("refused", f"{target} is not empty and is not a ViWo patched copy")
+    return target
 
 
 def prepare_copy(rt, game: Path, target: Path, sink=None, stage="copy", reuse=False):
@@ -134,14 +135,16 @@ def prepare_copy(rt, game: Path, target: Path, sink=None, stage="copy", reuse=Fa
     if reuse and whole:
         return []
     rt.temp_root.mkdir(parents=True, exist_ok=True)
-    _copy_target(target)
+    copy_target(target)
     tell(sink, f"Copying the game to {target}", stage)  # said once nothing refuses the target
-    if target.exists():
-        for entry in target.iterdir():  # the lock file (.extraction_metadata) stays
-            if entry.name != ws.METADATA_DIR:
-                shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
-    (target / MARKER).mkdir(parents=True, exist_ok=True)  # marked first: a copy cut short by a
-    (target / MARKER / COPYING).write_text("", encoding="utf-8")  # cancel is ViWo's to redo
+    (target / MARKER).mkdir(parents=True, exist_ok=True)  # marked before anything is removed:
+    (target / MARKER / COPYING).write_text("", encoding="utf-8")  # a copy cut short is ViWo's
+    for entry in target.iterdir():  # to redo; the lock file (.extraction_metadata) stays
+        if entry.name not in (ws.METADATA_DIR, MARKER):
+            shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
+    for entry in (target / MARKER).iterdir():  # what the old copy's sets and reports said
+        if entry.name != COPYING:
+            shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
     left = _copy_tree(game, target, teller(sink, stage), cancel)
     (target / MARKER / COPYING).unlink()
     if left:
@@ -245,7 +248,7 @@ def repack(rt, workspace: Path, target: Path | None, sink=None, cancel=None, **h
     if apply and target is not None:  # before the lock and the plan, whatever is planned
         target = guarded(game, target, "patched copy", rt.temp_root)
         _apart(workspace, target)
-        _copy_target(target)
+        copy_target(target)
     decoded: list = []
     edits, skipped = edit_set(workspace, decoded)
     back, one_way = ways_back(rt, workspace, decoded)

@@ -93,9 +93,9 @@ async function job(kind, call, title) {
 }
 
 const patch = (plan) => (!plan && !el.out.value.trim()
-  ? toast("Pick the patched copy folder APPLY writes into (CHECK only reads the game).", "warn")
+  ? toast("Pick the patched copy folder APPLY writes into (CHECK reads it when it is one, else the game).", "warn")
   : job("patch", () => api.patch({ gamePath: el.game.value.trim(), patchSet: el.set.value.trim(),
-  out: plan ? "" : el.out.value.trim(), plan }), plan ? "PATCH CHECK" : "PATCH APPLY"));
+  out: el.out.value.trim(), plan }), plan ? "PATCH CHECK" : "PATCH APPLY"));
 
 /** The copy's own sets against the game as it is now (doc 18.8 UPDATE). */
 const after = (what) => (!el.out.value.trim() ? toast("Pick the patched copy first.", "warn")

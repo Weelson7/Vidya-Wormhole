@@ -310,6 +310,11 @@ an option, or turn it into a warning.
   PFH5; real Wolf RPG, GameMaker, TyranoScript and XNA LZX data; a game loading a change.
 - [ ] 06: a replace that cannot remove a held file still leaves the workspace partly cleared
   (now said as `busy`); checking every file before removing any would avoid it.
+- [ ] 14: the GUI's PATCHES view omits the changed files and the disassembly the CLI prints, and a
+  hint names the CLI flag; the plan's disassembly of a patch inside an instruction starts
+  mid-instruction; after an update the copy's set file is its AOB form; a job that finishes
+  although CANCEL was pressed reads CANCELLED (core/jobs.py); `asm` on a non-PE file and other
+  small wording.
 - [ ] 03: a duplicate whose name differs only in case is recorded in provenance as
   `png/tex.png` while the file on disk is `Tex.png`.
 - [ ] 03: not proven: a child tool killed by a cancel mid-archive (needs a fixture that keeps

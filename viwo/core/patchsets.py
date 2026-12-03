@@ -13,7 +13,9 @@ separate process). Two patches that would write the same bytes of a file are ref
 already read as `patched` are reported `already` (re-applying a set is harmless). Every write is
 read back. The set is the user's content: ViWo applies bytes, it does not author them."""
 
+import hashlib
 import json
+import os
 import re
 import shutil
 from pathlib import Path
@@ -21,48 +23,13 @@ from pathlib import Path
 from viwo.contracts import workspace as ws
 from viwo.contracts.errors import ViwoError
 
+from .patch_format import HEX, _bytes, _regex, aob, load  # noqa: F401  (this module's API)
 from .patch_tools import around, assemble, pe, rva_to_offset, signature
-from .roundtrip import MARKER, prepare_copy
+from .roundtrip import COPYING, MARKER, prepare_copy
 from .steps import tell
 from .workspace import write_atomic
 
-HEX = re.compile(r"^([0-9A-Fa-f]{2}|\?\?)$")
-
-
-def _bytes(text: str, wild: bool = False) -> tuple[bytes, list[bool]]:
-    """`74 ?? 8B` -> (bytes, mask); `??` only where wild is allowed."""
-    data, mask = bytearray(), []
-    for token in str(text).split():
-        if not HEX.match(token) or (token == "??" and not wild):
-            raise ViwoError("invalid_request", f"bad byte {token!r} in {text!r}")
-        data.append(0 if token == "??" else int(token, 16))
-        mask.append(token != "??")
-    if not data:
-        raise ViwoError("invalid_request", "empty byte string in a patch")
-    return bytes(data), mask
-
-
-def load(path: Path) -> dict:
-    try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        raise ViwoError("invalid_request", f"cannot read the patch set {path}: {exc}") from exc
-    if data.get("schema") != 1 or not isinstance(data.get("patches"), list) or not data["patches"]:
-        raise ViwoError(
-            "invalid_request", "a patch set needs schema 1 and a non-empty patches list"
-        )
-    return data
-
-
-def _regex(pattern: bytes, mask: list[bool]) -> bytes:
-    return b"".join(re.escape(bytes([b])) if m else b"." for b, m in zip(pattern, mask))
-
-
-def aob(text: str) -> tuple[bytes, list[bool], re.Pattern]:
-    """An AOB pattern (`48 8B ?? 05`) parsed as a patch set's is, with the regex its matcher
-    uses: content search (core/search_query.py) looks for it the same way."""
-    pattern, mask = _bytes(text, wild=True)
-    return pattern, mask, re.compile(_regex(pattern, mask), re.DOTALL)
+NO_PATTERN = "no unique pattern: this patch cannot be found again after a game update"
 
 
 def _hits(data: bytes, pattern: bytes, mask: list[bool]) -> list[int]:
@@ -105,7 +72,8 @@ def _file(game: Path, patch: dict) -> Path | None:
 def locate(game: Path, patch: dict, host=None) -> dict:
     """One patch checked against a folder: offset, the old and new bytes (an `asm` edit is
     assembled at its address through `host`), their disassembly for a PE, and a status:
-    ready, already, mismatch or missing (`plan` adds overlap)."""
+    ready, already, mismatch or missing (`plan` adds overlap). An `original` longer than the
+    new bytes is compared whole."""
     out = {"file": str(patch.get("file", "")), "status": "missing", "offset": None, "reason": ""}
     path = _file(game, patch)
     if path is None:
@@ -117,13 +85,16 @@ def locate(game: Path, patch: dict, host=None) -> dict:
     new = (
         assemble(host, patch["asm"], data, where) if "asm" in patch else _bytes(patch["patched"])[0]
     )
-    if where < 0 or where + len(new) > len(data):  # never grow or underrun the binary
-        reason = f"out of range: {len(new)} byte(s) at {where:#x} in a {len(data):#x}-byte file"
+    original = _bytes(patch["original"])[0] if "original" in patch else None
+    span = max(len(new), len(original or b""))
+    if where < 0 or where + span > len(data):  # never grow or underrun the binary
+        reason = f"out of range: {span} byte(s) at {where:#x} in a {len(data):#x}-byte file"
         return {**out, "status": "mismatch", "offset": where, "reason": reason}
     current = data[where : where + len(new)]
-    original = _bytes(patch["original"])[0] if "original" in patch else current
-    status = "already" if current == new else "ready" if current == original else "mismatch"
-    reason = "" if status != "mismatch" else f"found {current.hex(' ')} at {where:#x}"
+    fits = original is None or data[where : where + len(original)] == original
+    status = "already" if current == new else "ready" if fits else "mismatch"
+    found = data[where : where + span].hex(" ")
+    reason = "" if status != "mismatch" else f"found {found} at {where:#x}"
     out.update(status=status, offset=where, reason=reason, old=current.hex(" "), new=new.hex(" "))
     if pe(data):
         out["disasm"] = around(data, where, new)
@@ -161,51 +132,84 @@ def plan(game: Path, patch_set: dict, host=None) -> dict:
     return {"title": patch_set.get("title", ""), "game": str(game), "results": results, "ok": ok}
 
 
+def _outside(path: Path, where: int, length: int) -> str:
+    """sha256 of every byte of the file but [where, where + length), read in pieces: a write's
+    read-back never holds a large file in memory twice."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        left = where
+        while left > 0 and (chunk := fh.read(min(left, 1 << 20))):
+            digest.update(chunk)
+            left -= len(chunk)
+        fh.seek(where + length)
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def write(target: Path, patch: dict, result: dict) -> bool:
-    """Write the edit, then re-read the whole file: the range holds the new bytes and every
-    other byte is what it was (doc 18.8 VERIFY)."""
+    """Write the edit, then read it back: the range holds the new bytes and every other byte is
+    what it was (doc 18.8 VERIFY)."""
     where, new = result["offset"], bytes.fromhex(result["new"])
     path = _file(target, patch)
     if path is None:  # the copy step could not copy it (an antivirus hold): this patch fails
         return False
-    before = path.read_bytes()
+    before = _outside(path, where, len(new))
     with open(path, "r+b") as fh:
         fh.seek(where)
         fh.write(new)
-    after, end = path.read_bytes(), where + len(new)
-    return (
-        after[where:end] == new and after[:where] == before[:where] and after[end:] == before[end:]
-    )
+    with open(path, "rb") as fh:
+        fh.seek(where)
+        back = fh.read(len(new))
+    return back == new and _outside(path, where, len(new)) == before
 
 
-def export(game: Path, patch_set: dict, report: dict, folder: Path, name: str) -> None:
+def export(game: Path, patch_set: dict, report: dict, folder: Path, name: str) -> list[str]:
     """The portable forms (doc 18.8 EXPORT): a byte diff and an AOB patch set whose patterns
-    are unique in this version, so the edits resolve again after an update."""
-    lines, aob = [], {"schema": 1, "title": f"{patch_set.get('title', name)} (AOB)", "patches": []}
+    are unique in `game` as it is before the set writes (the copy with the earlier sets in it),
+    so the sets re-applied in turn after an update find their bytes. The patches with no unique
+    pattern are returned (said: they cannot be found again)."""
+    lines, said, read = [], [], {}
+    aob_set = {"schema": 1, "title": f"{patch_set.get('title', name)} (AOB)", "patches": []}
     for patch, r in zip(patch_set["patches"], report["results"]):
         lines.append(f"{r['file']} {r['offset']:#x}: {r['old']} -> {r['new']}")
         path = _file(game, patch)
-        if path is None:
-            lines.append("  no AOB: the file is not in this folder")
-            continue
         try:
-            pattern, at = signature(path.read_bytes(), r["offset"])
+            if path is None:
+                raise ViwoError("not_found", "the file is not in this folder")
+            pattern, at = signature(read.setdefault(path, path.read_bytes()), r["offset"])
         except ViwoError as exc:
             lines.append(f"  no AOB: {exc.message}")
+            said.append(f"{r['file']} {r['offset']:#x}: {NO_PATTERN} ({exc.message})")
             continue
-        aob["patches"].append(
-            {"file": r["file"], "pattern": pattern, "at": at, "patched": r["new"]}
-        )
+        patched = {"file": r["file"], "pattern": pattern, "at": at, "patched": r["new"]}
+        aob_set["patches"].append(patched)
     (folder / f"{name}.diff.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    (folder / f"{name}.aob.patch.json").write_text(json.dumps(aob, indent=1), encoding="utf-8")
+    (folder / f"{name}.aob.patch.json").write_text(json.dumps(aob_set, indent=1), encoding="utf-8")
+    return said
 
 
-def apply(rt, game: Path, set_path: Path, target: Path, say=None) -> dict:
-    """Plan against the game; copy it to `target` (or reuse target when it is already a ViWo
-    patched copy, so edits and patches stack), write every ready patch, read it back."""
+def checked_on(game: Path, target: Path | None) -> Path:
+    """The folder a set is checked against: the copy it is written into when that is a whole
+    patched copy (the patches stack on what is there), else the game it is copied from."""
+    whole = target is not None and (target / MARKER).is_dir()
+    return target if whole and not (target / MARKER / COPYING).exists() else game
+
+
+def _stopped(cancel) -> None:
+    if cancel is not None and cancel.cancelled:
+        hint = "apply the set again: the patches already written read `already`"
+        raise ViwoError("cancelled", "cancelled between two patches", hint=hint)
+
+
+def apply(rt, game: Path, set_path: Path, target: Path, say=None, cancel=None) -> dict:
+    """Plan against the folder that gets written (the copy when it is one already, so edits and
+    patches stack; else the game it is copied from), copy, write every ready patch and read it
+    back. A cancel is heard during the copy and between two patches."""
+    from .patch_update import overwritten, record  # what was applied, for the update check
+
     patch_set = load(set_path)
-    reuse = (target / MARKER).is_dir()
-    report = plan(target if reuse else game, patch_set, rt.os)  # the folder that gets written
+    report = plan(checked_on(game, target), patch_set, rt.os)
     if not report["ok"]:
         bad = [
             f"{r['file']}: {r['status']} ({r['reason']})"
@@ -213,17 +217,24 @@ def apply(rt, game: Path, set_path: Path, target: Path, say=None) -> dict:
             if r["status"] not in ("ready", "already")
         ]
         raise ViwoError("failed", "the patch set does not fit this game: " + "; ".join(bad[:5]))
-    report["notCopied"] = prepare_copy(rt, game, target, say, "patch", reuse=True)
+    report["game"], report["warnings"] = str(game), []
+    report["notCopied"] = prepare_copy(rt, game, target, (say, cancel), "patch", reuse=True)
+    name = Path(set_path).name.removesuffix(".json").removesuffix(".patch")
+    fresh = any(r["status"] == "ready" for r in report["results"])
+    if fresh or not (target / MARKER / f"{name}.aob.patch.json").is_file():  # never old = new
+        report["warnings"] += export(target, patch_set, report, target / MARKER, name)
+    report["warnings"] += overwritten(target, name, report["results"])
     for patch, result in zip(patch_set["patches"], report["results"]):
+        _stopped(cancel)
         if result["status"] == "ready":
             result["written"] = write(target, patch, result)
     report["verified"] = all(r.get("written", True) for r in report["results"])
-    name = Path(set_path).name.removesuffix(".json").removesuffix(".patch")
-    export(game, patch_set, report, target / MARKER, name)
     write_atomic(target / MARKER / f"{name}.report.json", json.dumps(report, indent=2))
-    shutil.copy2(set_path, target / MARKER / Path(set_path).name)  # the set travels with the copy
-    from .patch_update import record  # what was applied, for the update check (doc 18.8)
-
+    kept = target / MARKER / Path(set_path).name  # the set travels with the copy
+    if not kept.exists() or not os.path.samefile(set_path, kept):
+        shutil.copy2(set_path, kept)
     record(game, target, name, report)
+    for line in report["warnings"]:
+        tell(say, line, "patch", "warn")
     tell(say, f"Patched copy ready: {len(report['results'])} patch(es)", "patch")
     return report

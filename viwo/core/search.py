@@ -89,7 +89,29 @@ def search(target: Path, query: Query, limits=None, sink=None, cancel=None, save
                 run.say(f"{left:,} file(s) after {rel} not searched (overall cap)", "warn")
             break
         ticker.tick(note=f"{len(run.hits):,} hit(s), {_mb(run.read)} / {total}")
+    if kind == "workspace":
+        _game_files(target, run.hits)
     return _report(run, target, kind, len(items), time.monotonic() - started, save_to)
+
+
+def _game_files(workspace: Path, hits: list) -> None:
+    """COPY PATCH from a workspace: a patch set writes game files, so a hit's entry names the
+    game file its workspace file was copied from (`gameFile`); one that came out of a container
+    says so (a member goes back through repack, not a patch set)."""
+    from .provenance import entries
+
+    loose, inside = {}, {}
+    for entry in entries(workspace):
+        if entry.get("kind") == "loose" and entry.get("member"):
+            loose.setdefault(entry["path"], entry["member"])
+        elif entry.get("container"):
+            inside.setdefault(entry["path"], entry["container"])
+    for hit in hits:
+        if hit["file"] in loose:
+            hit["gameFile"] = hit["patch"]["file"] = loose[hit["file"]]
+        elif hit["file"] in inside:
+            why = f"inside {inside[hit['file']]}: a patch set writes game files, repack members"
+            hit["patch"]["note"] = why
 
 
 def targets(target: Path, run: _Run) -> tuple[str, list[tuple[Path, str]]]:

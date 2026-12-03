@@ -12,6 +12,7 @@ from viwo import (
     cli_changes,
     cli_format,
     cli_isolate,
+    cli_patch,
     cli_refs,
     cli_report,
     cli_search,
@@ -249,6 +250,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 OWN_TEXT = {"report": cli_report.text, "changes": cli_changes.text, "refs": cli_refs.text}
+OWN_TEXT["patch"] = cli_patch.text
 
 
 def _formatter(args):

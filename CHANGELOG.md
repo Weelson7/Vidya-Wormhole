@@ -4,7 +4,32 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
-## 1.46.8 (2026-12-03)
+## 1.46.9 (2026-12-03)
+The eighth feature proof: binary patch sets (`sqc/proof/features/14-patch-sets.md`, run on
+1.46.6). Every entry kind put exactly the given bytes at the given place and no other byte of
+any file changed; the patched Chocolate Doom showed its new window title. What it found is
+fixed:
+- **After a game update, two sets with patches close together lost the second**: its pattern
+  was taken from the game, which the first set changes in the copy. Each set's pattern is now
+  taken from the copy as that set found it, and the update check finds the sets in turn, as
+  the re-apply meets them.
+- **Ctrl+C during an update left a copy with no marker that ViWo then refused**, its sets gone:
+  the copy is marked unfinished before anything in it is removed, and the sets wait in its
+  metadata folder until every one is back; the next update takes it up.
+- **The GUI's CANCEL JOB did not stop an apply** (the job then read CANCELLED over a finished
+  copy): the cancel reaches the copy and every patch.
+- **CHECK read the game while APPLY wrote into an existing copy**, so a check said `ready` and
+  the apply refused: CHECK and `--plan` read the copy when there is one.
+- **COPY PATCH from a workspace named the workspace path**, which no game holds: it names the
+  game file (a file from inside a container says so).
+- A patch with no unique pattern is said when applied, and the update says why it cannot find
+  it (it was a set-format error); malformed entries are refused by number (they were
+  `internal`); a byte-order mark is read past; an `original` longer than the new bytes is
+  compared whole; a set writing another set's bytes is said; the read-back no longer holds
+  the file in memory four times; the report names the game, a re-apply keeps the diff, a
+  set's own AOB form applied in place adds no phantom set and no internal error; `viwo patch`
+  prints text, not JSON.
+
 The seventh feature proof: run records, `viwo replay` and the workspace report
 (`sqc/proof/features/06-replay-report.md`, run on 1.46.5). Secrets stayed out of every file and
 log, and replay rebuilt byte-identical workspaces (Freedoom's 4,100 files included). What it

@@ -115,7 +115,7 @@ async function run() {
 
 /** A hit as a patch set entry: the AOB form when a unique signature was found, else the offset form. */
 function patchEntry(x) {
-  const sig = x.signature?.pattern ? { file: x.file, pattern: x.signature.pattern, at: x.signature.at } : { ...x.patch };
+  const sig = x.signature?.pattern ? { file: x.gameFile || x.patch?.file || x.file, pattern: x.signature.pattern, at: x.signature.at } : { ...x.patch };
   return { ...sig, patched: "" };
 }
 

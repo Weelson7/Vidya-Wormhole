@@ -30,8 +30,9 @@ def patch(rt, args, printer) -> Envelope:
         return Envelope.success(_after_update(rt, args, printer))
     if args.patchset is None:
         raise ViwoError("invalid_request", "give the patch set file (or --status / --update)")
-    if args.plan:
-        return Envelope.success(patchsets.plan(args.game, patchsets.load(args.patchset), rt.os))
+    if args.plan:  # against the copy when --out is one: what APPLY would meet
+        folder = patchsets.checked_on(args.game, args.out)
+        return Envelope.success(patchsets.plan(folder, patchsets.load(args.patchset), rt.os))
     if args.out is None:
         raise ViwoError("invalid_request", "give --out <folder> (or --plan)")
     with held(args.out, args.game, "patched copy"):  # two runs into one copy cannot interleave
@@ -67,3 +68,44 @@ def mod(rt, args, printer) -> Envelope:
             return Envelope.success(mods.pack(args.game, args.copy, args.mod[0], args.name, needs))
     with held(args.copy, args.game, "patched copy"):
         return Envelope.success(mods.apply(rt, args.game, args.mod, args.copy, printer))
+
+
+def text(data: dict) -> str:
+    """`viwo patch` for a person: each patch on a line (where, what, its state), then the copy's
+    verdict; --status and --update say each set and each patch found again."""
+    if "sets" in data and "patches" not in data:  # --status
+        lines = [f"Copy    : {data['copy']}"]
+        lines += [
+            f"Set     : {s['set']}: {s['state']} {' '.join(s['changed'])}" for s in data["sets"]
+        ]
+        return "\n".join([*lines, f"Changed : {'yes' if data['changed'] else 'no'}"])
+    if "patches" in data:  # --update (and its --plan)
+        return "\n".join(_found_again(data) + _warned(data))
+    lines = [f"Folder  : {data['game']}"]
+    for r in data["results"]:
+        at = f"{r['offset']:#x}" if isinstance(r.get("offset"), int) else "?"
+        what = f"{r.get('old', '')} -> {r.get('new', '')}" if r.get("new") else ""
+        lines.append(f"Patch   : {r['file']} {at} {r['status']} {what} {r['reason']}".rstrip())
+    if "verified" in data:
+        lines.append(f"Result  : {'verified' if data['verified'] else 'NOT verified'}")
+    else:
+        lines.append(f"Result  : {'fits' if data['ok'] else 'does NOT fit'} (nothing written)")
+    return "\n".join(lines + _warned(data))
+
+
+def _found_again(data: dict) -> list[str]:
+    lines = [f"Copy    : {data['copy']}"]
+    for row in data["patches"]:
+        moved = row["state"] == "moved" and isinstance(row["was"], int)
+        was = f" (was {row['was']:#x})" if moved else ""
+        lines.append(f"Patch   : {row['set']} {row['file']}: {row['state']}{was} {row['why']}")
+    lines += [f"Set     : {s['set']}: {s['why']}" for s in data["sets"] if s["why"]]
+    found = "found again" if data["ok"] else "NOT all found"
+    return [
+        *(line.rstrip() for line in lines),
+        f"Result  : {'verified' if data.get('verified') else found}",
+    ]
+
+
+def _warned(data: dict) -> list[str]:
+    return [f"Warning : {w}" for w in data.get("warnings", [])]
