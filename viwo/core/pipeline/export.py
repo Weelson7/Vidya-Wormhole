@@ -51,9 +51,13 @@ def _said(outcome, slot_id: str, used: str) -> list[str]:
     lines = [f"{slot_id}: {outcome.fallback}"] if outcome.fallback else []
     if not outcome.files:
         lines.append(f"{slot_id}: {used} exported nothing")
-    if outcome.notes:
-        lines.append(f"{slot_id}: {used}: {len(outcome.notes)} note(s), first: {outcome.notes[0]}")
+    lines += [f"{slot_id}: {used}: {note}" for note in outcome.notes[:NOTES]]
+    if len(outcome.notes) > NOTES:  # every one is in the exporter's own log
+        lines.append(f"{slot_id}: {used}: {len(outcome.notes) - NOTES} more note(s)")
     return lines
+
+
+NOTES = 200  # an exporter's notes said one by one, up to this many
 
 
 # outer wrappers: Electron / NW.js, and Android packages (an APK, its expansion files, the

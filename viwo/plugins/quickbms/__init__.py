@@ -62,6 +62,7 @@ class QuickBmsPlugin(EnginePlugin):
         self.table = ScriptTable()
 
     manifest = MANIFEST
+    startup_options = ("scripts",)  # the scripts name the suffixes identification knows
 
     def configure(self, options) -> None:
         """`[options.quickbms] scripts`, else the pinned scripts folder under third_party/."""

@@ -108,7 +108,12 @@ def resolve_key(archive: Path, ctx) -> tuple[str, str]:
     user = str(ctx.options.get("aes_key") or "")
     if user:
         key = parse_key(user)
-        return (key.hex(), "") if key else ("", "aes_key must be 32 bytes as hex or base64")
+        if key is None:
+            return "", "aes_key must be 32 bytes as hex or base64"
+        info = pak_info(probe) if needed and probe is not None else None
+        if info is not None and not key_opens(probe, info, key):  # D18: verified before use
+            return "", f"aes_key does not open the index of {probe.name}: check the key"
+        return key.hex(), ""
     if not needed:
         return "", ""
     if not ctx.options.get("find_key", True) or probe is None:

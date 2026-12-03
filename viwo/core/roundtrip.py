@@ -27,6 +27,7 @@ from .pipeline.ticker import Ticker
 from .records import masked_options, record_context
 from .roundtrip_edits import edit_set, original_hashes
 from .roundtrip_encode import encode_all, ways_back
+from .roundtrip_loose import override as _override
 from .roundtrip_plan import MODES, PlanItem, describe, plan
 from .steps import tell, teller
 from .workspace import read_json, workspace_lock, write_atomic
@@ -166,23 +167,6 @@ def _verify(rt, packed: Path, item: PlanItem, ctx, untouched: dict) -> list[str]
     bad += [m for m, f in item.members.items() if f is None and at(m).is_file()]  # dropped
     shutil.rmtree(dest, ignore_errors=True)
     return bad if outcome.ok else list(item.members) + list(untouched)
-
-
-def _override(item: PlanItem, target: Path) -> dict:
-    """Loose files copied over; never through a link or outside the patched copy."""
-    bad = []
-    for member, source in item.members.items():
-        dest = ws.member_path(target, member)
-        if dest is None:
-            bad.append(member)
-        elif source is None:  # a replaced file (a stale .rpyc) leaves the copy
-            dest.unlink(missing_ok=True)
-            bad += [member] if dest.exists() else []
-        else:
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, dest)
-            bad += [member] if sha256(dest) != sha256(source) else []
-    return {"container": "", "slot": "override", "members": len(item.members), "failed": bad}
 
 
 def _packing(rt, item: PlanItem, container: Path, ctx):

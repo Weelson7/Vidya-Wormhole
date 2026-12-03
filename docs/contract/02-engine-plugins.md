@@ -47,12 +47,14 @@ in extraction and at pack time alike (doc 18.3).
 ```text
 detect(probe) -> DetectionResult                                   REQUIRED
 configure(options)                                                 [options.<id>] at boot
+startup_options: (str)        options configure() alone reads: one run's value is said, not used
 slot_definitions() -> [SlotDefinition]                             doc 8
 backends() -> [Backend]                                            doc 8
 source_roots(game_root, probe) -> [Path]                           default [game_root]
 skip_dirs() -> [str]
 claimed_suffixes() -> [str]                                        exported, so not carved
 export_slot() -> str                                               slot run in EXPORT, "" none
+export_slot_for(options) -> str                                    one run's, its options known
 pack_slot(unarchive_slot) -> str                                   round trip (doc 18)
 inventory(ctx) -> [str]                                            empty = no completeness claim
 verify_report(ctx, inventory, export, collected) -> VerifyReport   { ok, warnings, expected, found }
@@ -156,10 +158,10 @@ Detection markers live in each plugin's `detect()`; slot defaults in doc 8.4.
 | Plugin | Formats and work | Options |
 |--------|------------------|---------|
 | generic | loose files and plain archives; proposes executables (two folders down) and Lua bytecode for analysis | - |
-| renpy | `unarchive.rpa` (safe reader, unrpa spare), `decode.rpyc`, `analysis.python`, `pack.rpa`; source root `game/`; sanitizer rule `renpy.cache` (the `.rpyb` caches Ren'Py rebuilds, to the trash) | `decompile` (bool) |
+| renpy | `unarchive.rpa` (safe reader; unrpa spare, handed only an archive whose index reads under the safe rules: an index that would run code never, one that cannot be checked only with `unrpa_unchecked`), `decode.rpyc`, `analysis.python`, `pack.rpa`; source root `game/`; sanitizer rule `renpy.cache` (the `.rpyb` caches Ren'Py rebuilds, to the trash) | `decompile` (bool), `unrpa_unchecked` (bool, off) |
 | unity | `export.unity` (UnityPy, AssetStudioModCLI spare), `unarchive.unitypackage`, `pack.unity`, `runtime.unity` (BepInEx); IL2CPP and managed targets | `include_cache`, `meshes`, `objects` (bool; `objects`: videos, fonts, shaders and every other object as JSON) |
 | godot | `unarchive.pck` (embedded PCK carving), `export.godot`, `pack.pck`, `analysis.gdscript`, `decode.ctex` (imported `.ctex`/`.stex` textures to PNG and back) | `encryption_key` (secret, 64 hex characters, checked before a tool runs), `recover` (bool; from the ini or for one run) |
-| unreal | `unarchive.upak` (repak, QuickBMS spare), `unarchive.utoc` (retoc), `pack.upak` (`_P.pak`), `runtime.unreal` (UE4SS), `export.unreal` (UnrealAssetScout: textures, models, animations, sounds, JSON; mappings from the agent), `decode.locres` (localization tables to JSON and back, versions 0-3); AES per D18, its finder the `keys.unreal` slot | `aes_key` (secret), `find_key` (bool), `usmap` (path), `engine` (string) |
+| unreal | `unarchive.upak` (repak, QuickBMS spare), `unarchive.utoc` (retoc), `pack.upak` (`_P.pak`), `runtime.unreal` (UE4SS), `export.unreal` (UnrealAssetScout: textures, models, animations, sounds, JSON; mappings from the agent), `decode.locres` (localization tables to JSON and back, versions 0-3); AES per D18 (a key the user gives is verified on the pak index as a found one is), its finder the `keys.unreal` slot | `aes_key` (secret), `find_key` (bool), `usmap` (path), `engine` (string) |
 | doom | `unarchive.wad` (PNG, WAV, MIDI, maps), `pack.wad` (edits converted back through the palette) | `raw_lumps` (bool) |
 | rpgmaker | `unarchive.rgssad`, `export.rpgmaker` (MV/MZ decryption), `pack.rpgmaker`, `pack.rgssad` | - |
 | kirikiri | `unarchive.xp3` (unencrypted entries; per-title ciphers reported), `pack.xp3` (the next patch archive) | - |
@@ -178,7 +180,7 @@ Detection markers live in each plugin's `detect()`; slot defaults in doc 8.4.
 | cyberpunk2077 | game plugin of redengine: the path list `cp77-hashes` (`name_lists`), `decode.redscripts` (redscript: `final.redscripts` to source); detected by the game's executables | `decompile` (bool) |
 | taleworlds | TaleWorlds engine, detected by its TPAC packages: `unarchive.tpac` (textures to DDS), `pack.tpac` (the package rewritten member by member, every other byte kept) | - |
 | bannerlord | game plugin of taleworlds: the title, by its executables | - |
-| quickbms | `unarchive.bms`: one `<ext>.bms` script per format from `[options.quickbms] scripts` (default `third_party/quickbms/scripts/`) | - |
+| quickbms | `unarchive.bms`: one `<ext>.bms` script per format from `[options.quickbms] scripts` (default `third_party/quickbms/scripts/`; read at startup only: a value for one run is said, not used) | `scripts` (path, startup only) |
 | overwatch | `export.overwatch` (DataTool, Windows); `tos_sensitive`: a reminder in every run's warnings | `modes` (string); `query` (string, `;` between entries, each one DataTool argument: `mode: words` goes to that extract mode, `--flag` to every extract mode, any other entry to `extract-unlocks`; an entry no running mode takes is said in the notes); `models` (`glb` or `owmdl`) |
 | qt | Qt apps (doc 13.8): `unarchive.rcc` (resource collections, versions 1-3), `decode.qm` (translations to JSON, one way), `pack.rcc` (rebuilt, name and node trees kept); `viwo qt-resources` carves QML/JS/QSS/SVG compiled into an exe or DLL (names not recovered from a stripped binary) | - |
 | chromium | Chrome/CEF/Electron `.pak` resource packs: `unarchive.pak` (DataPack versions 4 and 5, every id and version-5 alias), `pack.pak` (rebuilt byte-faithfully with the edited ids) | - |

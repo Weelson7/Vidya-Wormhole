@@ -4,6 +4,28 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.46.7 (2026-12-03)
+The sixth feature proof: the engine plugins, second half (Ren'Py, Unity, Unreal, RPG Maker,
+Source, Cyberpunk, Total War, Bannerlord, Overwatch, Wolf RPG, XNA, GameMaker, TyranoScript,
+QuickBMS; `sqc/proof/features/05-engines-b.md`, run on 1.46.3, on real Unity, TF2 and
+Bannerlord files besides fixtures and independent tools' data). What it found is fixed:
+- **Severe: a Ren'Py archive whose index pickle calls a command ran it.** The safe reader
+  refused the index; the failover then handed the archive to unrpa, which unpickles freely.
+  unrpa now gets only an archive whose index reads under the safe rules, whatever its header
+  version (RPA-3.2, 4.0, ALT-1.0 too); an index that would run code never reaches it, an index
+  ViWo cannot check only with `renpy.unrpa_unchecked = on`, and the refusal says why (it was
+  `failed: Traceback (most recent call last):`).
+- **A user's Unreal AES key was used unchecked** and a wrong one ended in repak's cut text:
+  it is verified on the pak index first, as a found key is (D18).
+- **An exporter's notes after the first were dropped** (Unity: 50 notes, one shown): each is a
+  warning of its own.
+- A loose edit whose name only Windows refuses (`con.txt`) goes back under its own name, or
+  says why not; an edit of a one-way decoder's output (`.mdl` to `.glb`) says it is one way,
+  not "moved or trashed"; an option a plugin reads at startup only (`quickbms.scripts`) given
+  for one run is said (`startup_options`, doc 2.2).
+- Left (`todo.md`): a doubt on Wolf RPG's version 6 header width that only a real game can
+  settle; GameMaker and Ren'Py round-trip details.
+
 ## 1.46.6 (2026-12-03)
 The fifth feature proof: the engine plugins, first half (Doom, Godot, Defold, AGS, Bethesda,
 GameMaker, Genie, KiriKiri, LÖVE, Kaitai; `sqc/proof/features/04-engines-a.md`, run on

@@ -134,12 +134,18 @@ class UnrpaContainmentTests(unittest.TestCase):
             good = make_rpa(root / "good.rpa", {"a.png": b"A"})
             self.assertTrue(rpa.Unrpa().extract(good, root / "u", _ctx(root, run)).ok)
             self.assertEqual(len(ran), 1)
-            (root / "junk.rpa").write_bytes(b"RPA-3.0 zz zz\n")  # unreadable here: the tool's call
-            self.assertTrue(rpa.Unrpa().extract(root / "junk.rpa", root / "u", _ctx(root, run)).ok)
+            (root / "junk.rpa").write_bytes(b"RPA-3.0 zz zz\n")  # no index ViWo can check:
+            out = rpa.Unrpa().extract(root / "junk.rpa", root / "u", _ctx(root, run))
+            self.assertIn("unrpa_unchecked", out.error)  # not handed over unless asked (proof 05)
+            self.assertEqual(len(ran), 1)
+            asked = _ctx(root, run)
+            asked.options = {"unrpa_unchecked": "on"}
+            self.assertTrue(rpa.Unrpa().extract(root / "junk.rpa", root / "u", asked).ok)
 
 
 class ProcessBackendTests(unittest.TestCase):
     def test_missing_tools_and_runs_that_wrote_nothing_are_named(self) -> None:
+        from tests.test_renpy import make_rpa
         from viwo.contracts.analysis import AnalysisTarget
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -148,6 +154,7 @@ class ProcessBackendTests(unittest.TestCase):
             script = root / "in" / "script.rpyc"
             script.parent.mkdir()
             script.write_bytes(b"RENPY RPC2")
+            make_rpa(root / "a.rpa", {"a.png": b"A"})  # an index unrpa may have
 
             def fail(argv, **k):
                 return SimpleNamespace(ok=False, stderr="bad pickle", stdout="", returncode=1)

@@ -10,9 +10,10 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Callable, Iterable, Mapping, Protocol, Sequence
+from typing import Any, Callable, Iterable, Mapping, Sequence
 
 from .os import OS
+from .probe import GameProbe  # noqa: F401  (part of this contract, doc 2.3)
 from .slots import Backend, SlotDefinition
 from .types import CancelToken, DetectionResult, ProgressEvent, ProgressSink
 
@@ -84,23 +85,6 @@ class CliCommand:
     formatter: Callable[[dict], str] | None = None  # human output; default: readable JSON
 
 
-class GameProbe(Protocol):
-    """Bounded, cached index of the game folder, shared by all plugins."""
-
-    @property
-    def root(self) -> Path: ...
-
-    def has_name(self, *names: str) -> bool: ...
-
-    def find(self, pattern: str, limit: int = 100) -> list[Path]: ...
-
-    def with_suffix(self, *suffixes: str) -> list[Path]: ...
-
-    def head(self, path: Path, size: int = 64) -> bytes: ...
-
-    def tail(self, path: Path, size: int = 64) -> bytes: ...
-
-
 @dataclass
 class ExtractionContext:
     """Per request, per plugin view handed to hooks and backends."""
@@ -165,6 +149,8 @@ class EnginePlugin(ABC):
     def detect(self, probe: GameProbe) -> DetectionResult: ...
 
     home: Path | None = None  # the ViWo install folder (third_party/ beside it), set at boot
+    # options read by configure() only: one run's value is said and not used (the ini's is)
+    startup_options: tuple[str, ...] = ()
 
     def configure(self, options: Mapping[str, Any]) -> None:
         """Startup options from [options.<plugin id>] in the ini (before slots are read)."""

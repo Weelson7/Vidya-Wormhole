@@ -159,11 +159,10 @@ class SayingTests(unittest.TestCase):
             files, notes = rng.choice((0, 4)), tuple(f"note{i}" for i in range(rng.randint(0, 3)))
             fallback = rng.choice(("", "main failed: CAUSE; used spare"))
             lines = _said(Outcome(OutcomeKind.OK, files, notes=notes, fallback=fallback), "s", "b")
-            self.assertEqual(len(lines), bool(fallback) + (files == 0) + bool(notes))
+            self.assertEqual(len(lines), bool(fallback) + (files == 0) + len(notes))
             self.assertEqual(any("CAUSE" in line for line in lines), bool(fallback))
-            self.assertEqual(
-                any(str(len(notes)) in line and "note0" in line for line in lines), bool(notes)
-            )
+            for note in notes:  # every note, each a line of its own (proof 05, D6)
+                self.assertIn(f"s: b: {note}", lines)
 
 
 class SelectionTests(unittest.TestCase):

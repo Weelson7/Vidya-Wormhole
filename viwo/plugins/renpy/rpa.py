@@ -11,6 +11,7 @@ import pickle
 import zlib
 
 from viwo.contracts import workspace as ws
+from viwo.contracts.plugin import option_bool
 from viwo.contracts.slots import Unarchiver
 from viwo.contracts.types import DependencySpec, Outcome, OutcomeKind
 from viwo.contracts.workspace import count_files
@@ -44,6 +45,17 @@ def _text(value) -> str:
     return str(value)
 
 
+def _safe_load(fh, offset: int):
+    """The pickle at `offset`, zlib-packed, read under the safe rules: what is unsafe raises
+    UnpicklingError, what is no index raises one of BAD."""
+    fh.seek(offset)
+    inflate = zlib.decompressobj()
+    packed = inflate.decompress(fh.read(), INDEX_LIMIT)  # bounded: a bomb stops here
+    if inflate.unconsumed_tail:
+        raise ValueError("RPA index inflates past 256 MiB")
+    return _SafeUnpickler(io.BytesIO(packed), encoding="bytes").load()
+
+
 def read_index(fh) -> dict[str, list[tuple[int, int, bytes]]]:
     """Parse an RPA-2.0/3.0 header and index. Raises ValueError when unsupported."""
     parts = fh.readline(80).split()  # "RPA-3.0 <offset> <key>": bounded, any file may come here
@@ -53,12 +65,7 @@ def read_index(fh) -> dict[str, list[tuple[int, int, bytes]]]:
         raise ValueError("RPA header cut short")
     offset = int(parts[1], 16)
     key = int(parts[2], 16) if parts[0] == b"RPA-3.0" else 0
-    fh.seek(offset)
-    inflate = zlib.decompressobj()
-    packed = inflate.decompress(fh.read(), INDEX_LIMIT)  # bounded: a bomb stops here
-    if inflate.unconsumed_tail:
-        raise ValueError("RPA index inflates past 256 MiB")
-    raw = _SafeUnpickler(io.BytesIO(packed), encoding="bytes").load()
+    raw = _safe_load(fh, offset)
     if not isinstance(raw, dict):
         raise ValueError("RPA index is not a mapping")
     try:
@@ -113,17 +120,53 @@ OUTSIDE = (
     "{n} entr(ies) whose name leads out of the folder: unrpa has no way to leave them out, "
     "the safe reader does (rpa-safe)"
 )
+HOSTILE = "{why}: the index would run code, it is not handed to unrpa (it unpickles freely)"
+UNCHECKED = (
+    "its index could not be read under the safe rules, so it is not handed to unrpa, which "
+    "unpickles it freely (doc 13.6); for an archive you trust: --option renpy.unrpa_unchecked=on"
+)
 
 
-def _outside(archive) -> int:
-    """How many members are named out of the destination. unrpa writes every member where its
-    name says, so such an archive is not handed to it: the outcome fails over to the safe
-    reader, which skips them and says so. An index the safe reader cannot read counts none."""
+def _index_anywhere(fh) -> dict | None:
+    """The index under the safe rules, whatever the header's version: RPA-2.0/3.0 as the
+    safe reader reads them, else at each hexadecimal number of the header line taken as its
+    offset (RPA-3.2, RPA-4.0, ALT-1.0 keep it there). None when none is found."""
+    try:
+        fh.seek(0)
+        return read_index(fh)
+    except pickle.UnpicklingError:
+        raise
+    except BAD:
+        pass
+    fh.seek(0)
+    for token in fh.readline(120).split()[1:]:
+        try:
+            raw = _safe_load(fh, int(token, 16))
+        except pickle.UnpicklingError:
+            raise
+        except BAD:
+            continue
+        if isinstance(raw, dict):
+            return raw
+    return None
+
+
+def refusal(archive, unchecked: bool = False) -> str:
+    """Why unrpa may not have this archive, "" when it may. It unpickles the index freely and
+    writes every member where its name says: it gets an archive whose index reads under the
+    safe rules and names nothing out of the folder. An index that would run code is never
+    handed to it; one that cannot be checked only with `unrpa_unchecked`."""
     try:
         with open(archive, "rb") as fh:
-            return sum(ws.writable(name) is None for name in read_index(fh))
+            index = _index_anywhere(fh)
+    except pickle.UnpicklingError as exc:
+        return HOSTILE.format(why=exc)
     except BAD:
-        return 0
+        index = None
+    if index is None:
+        return "" if unchecked else UNCHECKED
+    outside = sum(ws.writable(_text(name)) is None for name in index)
+    return OUTSIDE.format(n=outside) if outside else ""
 
 
 class Unrpa(Unarchiver):
@@ -134,11 +177,13 @@ class Unrpa(Unarchiver):
     def extract(self, archive, dest, ctx) -> Outcome:
         if (tool := ctx.os.tools.locate(UNRPA)) is None:
             return Outcome(OutcomeKind.UNAVAILABLE, error=UNRPA.hint)
-        if outside := _outside(archive):
-            return Outcome(OutcomeKind.FAILED, error=OUTSIDE.format(n=outside))
+        unchecked = option_bool(getattr(ctx, "options", None), "unrpa_unchecked")
+        if why := refusal(archive, unchecked):
+            return Outcome(OutcomeKind.FAILED, error=why)
         argv = [*tool.argv_prefix, "-mp", str(dest), str(archive)]
         result = ctx.os.process.run(argv, timeout=3600, cancel=ctx.cancel)
-        if not result.ok:
-            text = (result.stderr or result.stdout).strip()
-            return Outcome(OutcomeKind.FAILED, error=text[:300] or f"exit {result.returncode}")
+        if not result.ok:  # the tool's last lines, whole: a traceback's head says nothing
+            lines = [x for x in (result.stderr or result.stdout).strip().splitlines() if x.strip()]
+            text = " | ".join(x.strip() for x in lines[-3:])
+            return Outcome(OutcomeKind.FAILED, error=text or f"exit {result.returncode}")
         return Outcome(OutcomeKind.OK, count_files(dest))

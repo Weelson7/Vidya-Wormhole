@@ -300,6 +300,14 @@ an option, or turn it into a warning.
 - [ ] 04: not proven: a real game of Godot, Defold, AGS, Bethesda, GameMaker, Genie, KiriKiri or
   LÖVE; a real NIF (skinned, SSE/FO4 shapes); AGS CLIB versions 6 to 20; LÖVE and KiriKiri
   loading the rebuilt files; Defold's XTEA against the engine.
+- [ ] 05: Wolf RPG: a version 6 DXArchive may use 64-bit header fields and 64-byte entries
+  (DxLib's DXArchive.h, GARbro); ViWo reads 32-bit fields, and the fixture shares that reading.
+  Needs a real Wolf RPG game to settle.
+- [ ] 05: GameMaker: one refused member fails its whole container; Ren'Py `overwrite` writes an
+  RPA-2.0 archive back as RPA-3.0.
+- [ ] 05: not proven: Unreal IoStore on a real `.utoc` and asset export (a real UE game);
+  Cyberpunk Kraken members and CR2W (the game's Oodle); Total War DB tables, rigid models,
+  PFH5; real Wolf RPG, GameMaker, TyranoScript and XNA LZX data; a game loading a change.
 - [ ] 03: a duplicate whose name differs only in case is recorded in provenance as
   `png/tex.png` while the file on disk is `Tex.png`.
 - [ ] 03: not proven: a child tool killed by a cancel mid-archive (needs a fixture that keeps

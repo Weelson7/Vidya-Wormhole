@@ -89,7 +89,7 @@ class RpgMakerPipelineTests(unittest.TestCase):
                 said = [w for w in result.runs[0].warnings if "exported nothing" in w]
                 if game is vx:  # no MV media in a VX Ace game: said, with the reason beside it
                     self.assertEqual(len(said), 1, result.runs[0].warnings)
-                    why = [w for w in result.runs[0].warnings if "note(s), first" in w]
+                    why = [w for w in result.runs[0].warnings if "MV/MZ media" in w]
                     self.assertIn("no encrypted MV/MZ media (", why[0])
                 else:
                     self.assertEqual(said, [])

@@ -19,7 +19,16 @@ MANIFEST = PluginManifest(
     engine_type="renpy",
     profile="renpy",
     priority=10,
-    options=(PluginOption("decompile", "decompile .rpyc scripts to .rpy (unrpyc)", "bool", "on"),),
+    options=(
+        PluginOption("decompile", "decompile .rpyc scripts to .rpy (unrpyc)", "bool", "on"),
+        PluginOption(
+            "unrpa_unchecked",
+            "hand unrpa an archive whose index ViWo cannot check (it unpickles it: trusted only)",
+            "bool",
+            False,
+            help="an index that would run code is never handed to unrpa, whatever this says",
+        ),
+    ),
 )
 RPA_SLOT = SlotDefinition(
     "unarchive.rpa", "unarchive", "renpy", "rpa-safe", "unrpa", suffixes=(".rpa",), magic=(b"RPA-",)

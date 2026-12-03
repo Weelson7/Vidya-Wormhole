@@ -94,9 +94,9 @@ def ways_back(rt, workspace: Path, decoded: list) -> tuple[list[Edit], list[str]
         backend, source, out = origin_parts(str(entry.get("origin", "")))
         slot, every = index.sources(rt, backend, source, out)
         found = [e for e in every if e.get("kind") in ("member", "loose", "exported")]
-        why = _blocked(workspace, slot, (every, found))
-        encoder, one_way = _encoder(rt, slot, backend) if not why else (None, "")
-        if encoder is not None:
+        encoder, one_way = _encoder(rt, slot, backend) if slot else (None, "")
+        why = "" if slot and encoder is None else _blocked(workspace, slot, (every, found))
+        if encoder is not None and not why:
             rel = ws.safe_member(found[0]["path"])
             why = _refusal(encoder, workspace.joinpath(*rel.parts))
             key = (found[0]["path"], encoder.member_back(found[0].get("member", ""), out))

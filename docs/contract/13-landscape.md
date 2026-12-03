@@ -48,7 +48,7 @@ read by a tiny stdlib subset reader, never PyYAML.
 
 | Engine | Fact | Consequence |
 |--------|------|-------------|
-| Ren'Py | RPA indexes and `.rpyc` files are Python pickles; unrpa and rpatool call plain `pickle.loads` | `rpa-safe` (restricted unpickler) is main, unrpa a subprocess spare (D11); `.rpyc` goes to unrpyc in its own process |
+| Ren'Py | RPA indexes and `.rpyc` files are Python pickles; unrpa and rpatool call plain `pickle.loads` | `rpa-safe` (restricted unpickler) is main, unrpa a subprocess spare (D11) that only gets an archive whose index the restricted unpickler reads, whatever the header's version; `.rpyc` goes to unrpyc in its own process |
 | Unity | UnityPy exports in process; AssetStudioModCLI is a real CLI with a native Linux build; AssetRipper's headless mode is a local HTTP server (GPL) | UnityPy main, AssetStudioModCLI spare (D7); AssetRipper not wrapped |
 | Unity IL2CPP | Cpp2IL reads the Unity version from the player executable; an Android build has none, and Cpp2IL's folder mode only knows desktop players | the desktop `il2cpp` target carries the exe; the Android one carries the version read from the data headers and runs through Cpp2IL's force options (doc 6.2) |
 | Unreal | repak handles `.pak` with `--aes-key`; retoc handles IoStore (`to-legacy`, `unpack`); UnrealPak may not be redistributed (Epic EULA) | repak and retoc pinned; UnrealPak never; UE5 unversioned assets need `.usmap` mappings (UE4SS agent, doc 11) |

@@ -108,6 +108,9 @@ def _options_said(run) -> None:
             names = ", ".join(sorted(known)) or "none"
             said = f"option {owner}.{key}: {owner} has no such option (it has: {names}): ignored"
             run.log(said, "prepare", "warn")
+        for key in sorted(set(given) & set(getattr(plugin, "startup_options", ()))):
+            said = f"option {owner}.{key} is read at startup only: set it in [options.{owner}]"
+            run.log(f"{said} of the ini; this run uses the ini's", "prepare", "warn")
 
 
 def extract(
