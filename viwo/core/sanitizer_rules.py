@@ -21,6 +21,7 @@ from .pipeline.collect import sha256
 JUNK = {".import", ".meta", ".tmp", ".bak"}
 JUNK_NAMES = {"thumbs.db", "desktop.ini", ".ds_store"}
 SAME = {".jpeg": ".jpg", ".midi": ".mid", ".tif": ".tiff"}
+FITS = {(".wav", ".wem"), (".ogg", ".opus"), (".ogg", ".ogv")}  # a right name for what it holds
 NEEDLE_EXT = {
     b"\x89PNG\r\n\x1a\n": ".png",
     b"\xff\xd8\xff": ".jpg",
@@ -97,7 +98,7 @@ class Identity(SanitizerRule):
                 "truncated or corrupt" if length < 0 else f"{size - length} bytes of trailing data"
             )
             return [ctx.finding("core.health", path, f"{real[1:]} {what}", "none")]
-        if SAME.get(ext, ext) != real and not (ext == ".wav" and real == ".wem"):
+        if SAME.get(ext, ext) != real and (ext, real) not in FITS:
             new = path.with_suffix(real).name
             return [ctx.finding(self.rule_id, path, f"is really {real}", "rename", to=new)]
         return []

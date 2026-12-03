@@ -11,8 +11,8 @@ undone yet stays in the journal, so a later undo can finish.
 """
 
 import json
+import os
 import re
-import shutil
 from pathlib import Path
 
 from viwo.contracts import workspace as ws
@@ -53,7 +53,7 @@ def ws_file(workspace: Path, rel) -> Path | None:
 def move(src: Path, dest: Path) -> Path:
     dest.parent.mkdir(parents=True, exist_ok=True)
     target = ws.next_free(dest)
-    shutil.move(str(src), str(target))
+    os.rename(src, target)  # one volume (the trash is in the workspace): moved, or left whole
     return target
 
 

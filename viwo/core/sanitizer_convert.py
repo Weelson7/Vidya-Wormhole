@@ -63,6 +63,7 @@ class Known:
     exist), and the plugins its run records name (None: no record names one)."""
 
     decoded: set[str] = field(default_factory=set)
+    made: set[str] = field(default_factory=set)  # files a cleanup made, and the ones it read
     names: set[str] = field(default_factory=set)  # a batch decoder's origin names its slot
     owners: set[str] | None = None
 
@@ -75,6 +76,8 @@ class Known:
         known = cls()
         for entry in provenance.entries(workspace):
             origin = str(entry.get("origin", ""))
+            if origin.startswith("transcode:"):
+                known.made |= {entry["path"], origin.split(":", 2)[2]}
             if origin.startswith("decode:"):
                 rest = origin.removeprefix("decode:").partition(":")[2]
                 source, _, out = rest.rpartition(":")
@@ -118,7 +121,7 @@ class Convert(SanitizerRule):
             self.known = (ctx, Known.of(ctx.workspace))
         known, (slot, owner) = self.known[1], self.slots[path.suffix.lower()]
         rel = path.relative_to(ctx.workspace).as_posix()
-        if owner != "core" and known.owners is not None and owner not in known.owners:
+        if owner != "core" and (known.owners is None or owner not in known.owners):
             return []  # another engine's decoder: a `.json` of a Unity game is no CR2W file
         if known.read(rel) or not path.stat().st_size:
             return []
@@ -174,9 +177,10 @@ class Transcode(SanitizerRule):
 
     def inspect(self, path: Path, ctx: RuleContext) -> list[dict]:
         if self.why is None or self.why[0] is not ctx:
-            self.why = (ctx, self.unready())
-        if not path.stat().st_size or self.why[1]:
-            return []
+            self.why = (ctx, self.unready(), Known.of(ctx.workspace))
+        rel = path.relative_to(ctx.workspace).as_posix()
+        if not path.stat().st_size or self.why[1] or rel in self.why[2].made:
+            return []  # empty, no ffmpeg, or a transcode (made, or its source) already
         what = f"{path.suffix[1:].upper()} to {self.label}: LOSSY, the original stays"
         return [ctx.finding(self.rule_id, path, what, "transcode", lossy=True, severity="info")]
 

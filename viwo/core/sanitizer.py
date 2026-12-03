@@ -75,6 +75,12 @@ def _recipe_rules(recipe: str, rules) -> list:
     return [r for r in rules if r.rule_id in found["rules"]]
 
 
+TOP = (
+    "{n} file(s) at the workspace's top level are not scanned (assets live in its group "
+    "folders), e.g. {first}"
+)
+
+
 def _asset_files(workspace: Path, under: Path) -> list[Path]:
     """The files of the asset groups, in order. Each folder is listed once and the listing's
     own sizes are noted (`SIZES`), so no rule asks the file system for a size again: five
@@ -103,8 +109,12 @@ def plan(workspace: Path, sink=None, cancel=None, **opts) -> dict:
         )
     ctx = RuleContext(workspace, cancel, sink)
     files = _asset_files(workspace, under)
+    top = [p for p in under.iterdir() if p.is_file() and not ws.is_reserved(p.name)]
     try:
         findings, warnings = _judge(rules, files, ctx)
+        warnings += (
+            [TOP.format(n=len(top), first=top[0].name)] if top and under == workspace else []
+        )
     finally:
         for path in files:  # this plan's notes only: another plan may be running
             SIZES.pop(path, None)
@@ -223,23 +233,36 @@ def apply(workspace: Path, plan_id: str, accept="all-safe", sink=None, cancel=No
     by_id, cache = {r.rule_id: r for r in rules or ()}, workspace / ROOT / "cache" / plan_id
     step = Step(sink, "apply", "Applying actions:", len(chosen))
     try:
-        for n, finding in enumerate(chosen):
-            step.tick(cancel)
-            try:
-                if finding["action"] in WRITES:
-                    ctx = RuleContext(workspace, cancel, sink, cache / str(n), step)
-                    made = _write(workspace, finding, by_id.get(finding["rule"]), ctx, journal)
-                    converted.append({"path": finding["path"], "made": made} | _what(finding))
-                elif finding["action"] in ("trash", "rename"):
-                    journal.append([_act(workspace, finding), finding["path"]])
-            except OSError as exc:
-                failed.append(f"{finding['path']}: {exc}")
+        _each(workspace, chosen, (journal, failed, converted), (by_id, cache, step), (sink, cancel))
+    except (ViwoError, KeyboardInterrupt) as exc:
+        if journal and (isinstance(exc, KeyboardInterrupt) or exc.code == "cancelled"):
+            why = (
+                f"cancelled after {len(journal)} change(s); they stay: --undo {plan_id} undoes them"
+            )
+            raise ViwoError("cancelled", why, hint=f"undo token: {plan_id}") from exc
+        raise
     finally:  # a cancel keeps what was already moved or made undoable
         record(workspace, plan_id, journal)
         shutil.rmtree(cache, ignore_errors=True)
     if chosen:
         step.done()
     return _report(plan_id, chosen, journal, failed, converted) | {"skipped": held}
+
+
+def _each(workspace: Path, chosen: list, out: tuple, how: tuple, run: tuple) -> None:
+    """Every chosen finding acted on, in order; journaled as each lands."""
+    (journal, failed, converted), (by_id, cache, step), (sink, cancel) = out, how, run
+    for n, finding in enumerate(chosen):
+        step.tick(cancel)
+        try:
+            if finding["action"] in WRITES:
+                ctx = RuleContext(workspace, cancel, sink, cache / str(n), step)
+                made = _write(workspace, finding, by_id.get(finding["rule"]), ctx, journal)
+                converted.append({"path": finding["path"], "made": made} | _what(finding))
+            elif finding["action"] in ("trash", "rename"):
+                journal.append([_act(workspace, finding), finding["path"]])
+        except OSError as exc:
+            failed.append(f"{finding['path']}: {exc}")
 
 
 def _what(finding: dict) -> dict:

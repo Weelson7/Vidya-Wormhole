@@ -123,8 +123,14 @@ journal  [now, before] a move | {made, sha256} a file the sanitizer wrote
   back, so its copy, all that is left of it, stays: it is named in `notRestored` once and
   leaves the journal (the file is the user's from then on). An edited copy, or what could not
   be restored yet, stays in the journal and is named in `notRestored`, so a later undo can
-  finish. A cancel anywhere in apply leaves the
-  batch undoable.
+  finish. A cancel anywhere in apply (CANCEL JOB, Ctrl+C) leaves the batch undoable, and
+  says so: the error names the undo token (`--undo <plan id>`; the GUI's UNDO takes it, and
+  the findings are unticked, so APPLY never runs them twice). A move is a rename on the
+  workspace's own volume: a file another program holds stays where it is, whole, and fails
+  alone. An empty list of findings applies nothing. Files at the workspace's top level (not
+  in a group folder) are not scanned, and that is said. An Ogg Opus or Theora stream in a
+  `.ogg` file has the right name. A workspace with no run record is offered core's decoders
+  only; a file already transcoded, or a copy a transcode made, is not transcoded again.
 - The files a cleanup trashed sit in the one workspace trash (doc 4.3) and count there:
   WORKSPACE's RESTORE, DELETE and CLEAR TRASH act on them too. When one of them leaves the trash
   that way, the journal drops its move (`sanitizer_journal.release`; an emptied journal is

@@ -9,6 +9,7 @@ export const MORE_RULES = {
   "core.convert_replace": ["OPEN FORMATS, ORIGINALS TO TRASH", "COPY + TRASH", "", "The same lossless copy, then the original moves to the workspace trash. UNDO removes the copy and brings the original back."],
   "core.transcode_audio": ["AUDIO TO OPUS", "LOSSY COPY", "warn", "WAV, FLAC and AIFF re-encoded by ffmpeg to Opus (128 kb/s, .ogg). LOSSY: the copy holds less than the original, which stays."],
   "core.transcode_video": ["VIDEO TO H.264 MP4", "LOSSY COPY", "warn", "Videos re-encoded by ffmpeg to H.264/AAC MP4 for web players and MERGER. LOSSY: the original stays."],
+  "renpy.cache": ["REN'PY CACHES", "TRASH", "", "The .rpyb caches Ren'Py rebuilds by itself on the next start. They move to the workspace trash."],
   "core.renumber": ["RENUMBER SEQUENCES", "RENAME", "ok", "name1, name3, name10 become name01, name02, name03: contiguous, zero-padded, in their order. UNDO restores the names."],
 };
 

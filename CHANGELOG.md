@@ -4,7 +4,24 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
-## 1.46.12 (2026-12-03)
+## 1.46.13 (2026-12-03)
+The twelfth feature proof: CLEANUP (`sqc/proof/features/09-cleanup.md`, run on 1.46.11).
+Plan, apply and undo worked on every rule in the CLI and the GUI alike, every undo gave the
+workspace back byte for byte, and Freedoom's 4,100 files take about a second a step. What it
+found is fixed:
+- **A cancel hid what it had changed**: the GUI kept every finding ticked with no UNDO (a
+  second APPLY made the copies again), the CLI printed no undo token. The error names the
+  token; the GUI offers UNDO and unticks the findings.
+- **A file another program held left a stray copy in the trash** (and a rename both names):
+  a move is a rename on the workspace's volume, so the file stays whole where it is.
+- **The safe recipe renamed every Ogg Opus `.ogg` to `.opus`**, its own transcodes too: `.ogg`
+  is a right name for Opus and Theora.
+- **A transcode was made again on every apply**, and a workspace with no run record was
+  offered other engines' decoders (a WAV became a Kaitai JSON dump): neither now.
+- An empty list of findings applies nothing (the API applied the whole safe plan); undo names
+  what it could not restore as warnings; files at the workspace's top level are said; the GUI
+  shows the name a renamed file really got and explains `renpy.cache`.
+
 The eleventh feature proof: content search and refs (`sqc/proof/features/08-search-refs.md`,
 run on 1.46.9). Every query kind found exactly what an independent search finds (a 600 MB file
 in seconds at 39 MiB), and every reference `viwo refs` claimed in compiled x64/x86 programs and

@@ -211,12 +211,13 @@ async function apply() {
     const res = await asJob(() => api.sanitize("apply", { planId: S.plan.planId, accept: idx }), (r) => `${fmtNum(r.applied)} APPLIED`);
     const failed = new Set((res.failed || []).map((x) => x.split(": ")[0]));
     const made = new Map((res.converted || []).map((c) => [c.path, c.made.join(", ")])); // what each file became
+    const went = new Map((res.moved || []).map((m) => [m.from, m.to.split("/").pop()])); // the name it really got
     const real = new Set([...(res.moved || []).map((m) => m.from), ...made.keys()]); // what the server actually did
     const ok = idx.filter((i) => (res.moved ? real.has(S.plan.findings[i].path) : !failed.has(S.plan.findings[i].path)));
     ok.forEach((i) => S.applied.add(i));
     S.sel.clear();
     const prev = S.done?.token === res.undoToken ? S.done : { applied: 0, failed: [], moved: [], more: 0 }; // one plan = one undo journal
-    const moved = [...prev.moved, ...ok.map((i) => S.plan.findings[i]).map((x) => ({ a: x.action, p: x.path, to: made.get(x.path) || x.to || "" }))];
+    const moved = [...prev.moved, ...ok.map((i) => S.plan.findings[i]).map((x) => ({ a: x.action, p: x.path, to: made.get(x.path) || (x.action === "rename" ? went.get(x.path) : "") || x.to || "" }))];
     const held = res.skipped || []; // the action's file, or one it rests on, changed since the scan
     S.done = { token: res.undoToken, applied: prev.applied + res.applied, failed: [...prev.failed, ...(res.failed || [])], at: Date.now(),
       skipped: [...(prev.skipped || []), ...held], moved: moved.slice(0, KEEP), more: prev.more + Math.max(0, moved.length - KEEP) };
@@ -225,8 +226,17 @@ async function apply() {
     toast(`Cleanup applied: ${fmtNum(res.applied)} file(s) moved, renamed or copied.`, why ? "warn" : "ok", why || "UNDO is available.");
     emit("workspace");
   } catch (err) {
-    S.applyErr = err; // a box above the findings (busy: WORKSPACE BUSY + Open JOBS), kept until the next apply or scan
-    toastErr(err, "Cleanup not applied: ");
+    const token = err.code === "cancelled" && /undo token: (\S+)/.exec(err.hint || "");
+    if (token) { // what the cancel did not reach stays as it was; what it did is undoable
+      S.done = { token: token[1], applied: 0, failed: [], moved: [], more: 0, skipped: [], at: Date.now(), cancelled: true };
+      store(S.done);
+      S.sel.clear();
+      toast("Cleanup cancelled: what it already changed stays, and UNDO takes it back. Scan again for what is left.", "warn");
+      emit("workspace");
+    } else {
+      S.applyErr = err; // a box above the findings (busy: WORKSPACE BUSY + Open JOBS), kept until the next apply or scan
+      toastErr(err, "Cleanup not applied: ");
+    }
   } finally { S.busy = false; render(); }
 }
 

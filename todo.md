@@ -329,6 +329,10 @@ an option, or turn it into a warning.
   hand-made ELF files); the overall search cap counts the files it did not search without
   naming them; junctions skipped without a word; `--text -iwad` is taken for an option (hint
   `--text=-iwad`); `POST /api/refs` with window 0 uses 40; small wording.
+- [ ] 09: the copy a `replace` made, whose original was deleted from the trash by hand, is named
+  on every undo (doc 5.2 says once); CLEANUP has no CANCEL of its own (JOBS has); `Applied 0
+  action(s); undo with --undo <id>` offers an undo of nothing; the CLI text never shows where a
+  rename went.
 - [ ] 03: a duplicate whose name differs only in case is recorded in provenance as
   `png/tex.png` while the file on disk is `Tex.png`.
 - [ ] 03: not proven: a child tool killed by a cancel mid-archive (needs a fixture that keeps

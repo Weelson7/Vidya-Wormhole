@@ -89,7 +89,9 @@ def _sanitize(rt, args) -> Envelope:
     sink = event_printer(args)
     if args.undo:
         with held(args.workspace):  # it moves files back: busy while another run holds it
-            return Envelope.success(sanitizer.undo(args.workspace, args.undo, sink))
+            back = sanitizer.undo(args.workspace, args.undo, sink)
+        kept = [f"not restored: {x}" for x in back.get("notRestored", [])]
+        return Envelope.success(back, kept)
     rules = collect_rules(rt)
     if args.apply:  # it moves files: said before the plan is written there
         ours(args.workspace)

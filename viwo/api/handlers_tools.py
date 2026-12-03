@@ -67,7 +67,8 @@ def sanitize_handler(op: str) -> Callable[[App, dict], dict]:
                 opts["recipe"], opts["rules"] = d.get("recipeId"), collect_rules(app.rt)
                 return {"success": True, **sanitizer.plan(folder, sink, cancel, **opts)}
             if op == "apply":  # "all-safe" never takes a lossy finding: "all" or indexes do
-                accept, plan_id = d.get("accept") or "all-safe", str(d.get("planId", ""))
+                accept = d["accept"] if d.get("accept") is not None else "all-safe"
+                plan_id = str(d.get("planId", ""))
                 rules = collect_rules(app.rt)
                 done = sanitizer.apply(folder, plan_id, accept, sink, cancel, rules)
                 return {"success": True, **done}
