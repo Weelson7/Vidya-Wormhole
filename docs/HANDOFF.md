@@ -84,7 +84,11 @@ The presentation tools (`tools/presentation/`: `frames.py`, `deck.py`, `tech_pdf
   400 folders: asked once a folder; the write itself is 0.4 to 0.6 ms), and the readers that
   write the most members (zip/tar, VPK, BSA/BA2, RGSSAD, Total War packs, XP3, RPA) make a
   folder once (`names.place`); a content search asking eight signatures of a 1 GiB file
-  9.4 s to 2.4 s (one pass for all of them, not one each).
+  9.4 s to 2.4 s (one pass for all of them, not one each). At 1.46.1 a cleanup plan over
+  4,100 files 1.72 s to 1.17 s (each size from the folder's listing, not asked once a rule).
+  Measured and left: a repack plan hashes every workspace file to find the edited ones
+  (1.7 s here, most of it opening 4,100 files); a size-and-time stamp in the provenance
+  would make it a listing, at the price of missing an edit that keeps both (owner's call).
   Still open: the other readers still call `mkdir` per member (67 µs each on an existing
   folder); none of this was measured on a real archive of those engines; `viwo trace` and
   `viwo record` were not profiled (Frida and the sound package are not installed for
@@ -112,6 +116,9 @@ The presentation tools (`tools/presentation/`: `frames.py`, `deck.py`, `tech_pdf
 ## Open work
 
 **Waiting on the owner**
+- `viwo-node.md` (root): the design for ViWo on several machines, with Docker and Docker
+  Swarm; its section 11 lists seven decisions. Nothing of it is built.
+- `todo.md` section F: the refusals and gates the audit of 2026-12-03 listed.
 - Rename the repository to `ViWo` in GitHub's settings; then update `origin`,
   `viwo/core/diag.py` `REPO`, `tests/test_diag.py`, `indexes/README.md` and the URLs in
   `pyproject.toml` and the README.

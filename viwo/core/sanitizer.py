@@ -8,6 +8,7 @@ and `sanitizer_convert` for the rules that write files) run in cost order.
 """
 
 import json
+import os
 import shutil
 import time
 import uuid
@@ -20,7 +21,15 @@ from viwo.contracts.sanitizer import WRITES
 from .curation import trash
 from .sanitizer_check import SEEN, hold_back, remember
 from .sanitizer_journal import JOURNAL, move, ours, plan_id_of, record, undo, ws_file
-from .sanitizer_rules import BatchRule, RuleContext, collect_rules, contained, rule_ids, sniff
+from .sanitizer_rules import (
+    SIZES,
+    BatchRule,
+    RuleContext,
+    collect_rules,
+    contained,
+    rule_ids,
+    sniff,
+)
 from .steps import Step
 from .workspace import write_atomic
 
@@ -67,14 +76,19 @@ def _recipe_rules(recipe: str, rules) -> list:
 
 
 def _asset_files(workspace: Path, under: Path) -> list[Path]:
+    """The files of the asset groups, in order. Each folder is listed once and the listing's
+    own sizes are noted (`SIZES`), so no rule asks the file system for a size again: five
+    questions a file were a third of a plan's time."""
     groups = [under] if under != workspace else sorted(workspace.iterdir())
-    return [
-        p
-        for group in groups
-        if group.is_dir() and not ws.is_reserved(group.name)
-        for p in sorted(group.rglob("*"))
-        if p.is_file()
-    ]
+    found = []
+    for group in (g for g in groups if g.is_dir() and not ws.is_reserved(g.name)):
+        for folder, _, _ in os.walk(group):
+            with os.scandir(folder) as rows:
+                for row in rows:
+                    if row.is_file():
+                        found.append(Path(row.path))
+                        SIZES[found[-1]] = row.stat().st_size
+    return sorted(found)
 
 
 def plan(workspace: Path, sink=None, cancel=None, **opts) -> dict:
@@ -88,7 +102,19 @@ def plan(workspace: Path, sink=None, cancel=None, **opts) -> dict:
             "invalid_request", f"path is not a folder inside the workspace: {opts.get('path')}"
         )
     ctx = RuleContext(workspace, cancel, sink)
-    files, findings = _asset_files(workspace, under), []
+    files = _asset_files(workspace, under)
+    try:
+        findings, warnings = _judge(rules, files, ctx)
+    finally:
+        for path in files:  # this plan's notes only: another plan may be running
+            SIZES.pop(path, None)
+    return _save_plan(workspace, files, findings, {**opts, "warnings": warnings})
+
+
+def _judge(rules, files: list[Path], ctx: RuleContext) -> tuple[list[dict], list[str]]:
+    """(findings, the rules' own warnings): each file by the per-file rules, cheapest first,
+    then the batch rules over the whole set."""
+    sink, cancel, findings = ctx.sink, ctx.cancel, []
     step = Step(sink, "scan", "Scanning files:", len(files))
     per_file = [r for r in rules if not isinstance(r, BatchRule)]
     for path in files:
@@ -102,8 +128,7 @@ def plan(workspace: Path, sink=None, cancel=None, **opts) -> dict:
         more = [{**f, "lossy": rule.lossy} for f in rule.inspect_all(files, ctx, findings)]
         gone = {f["path"] for f in more}
         findings = [f for f in findings if f["path"] not in gone] + more
-    warnings = [w for w in (r.unready() for r in rules) if w]
-    return _save_plan(workspace, files, findings, {**opts, "warnings": warnings})
+    return findings, [w for w in (r.unready() for r in rules) if w]
 
 
 def _save_plan(workspace: Path, files: list[Path], findings: list[dict], opts: dict) -> dict:

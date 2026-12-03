@@ -4,6 +4,18 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.46.1 (2026-12-03)
+Tested and profiled again after 1.46.0 (132 CLI operations on 1.45.2 and 1.46.0 back to back,
+the server's routes and workflows, the dynamic and isolation arms, the page load): every
+operation exits 0 on both, and nothing got slower (an extraction of Freedoom over seven
+alternating runs each: 8.45 s and 8.63 s, the best runs equal).
+- **A cleanup plan asked each file's size five times**, once a rule. The folder's listing
+  gives it once: `viwo sanitize` on a workspace of 4,100 files 1.72 s to 1.17 s, the same 208
+  findings.
+- `viwo-node.md` (new, at the root): the design for ViWo living on several machines (roles,
+  addressing, transport, where each stage runs, Docker, Docker Swarm, the owner's decisions,
+  the order of work). A design only: nothing of it is built.
+
 ## 1.46.0 (2026-12-03)
 The game-folder guard cut back to its one guarantee, the defects found while fixing the SQC
 list (todo.md section D), and what the profiling rounds left open.

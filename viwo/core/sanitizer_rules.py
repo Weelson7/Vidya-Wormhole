@@ -30,10 +30,19 @@ NEEDLE_EXT = {
 NEEDLE_EXT |= {b"MThd": ".mid", b"DDS |": ".dds", b"glTF": ".glb", b"7z\xbc\xaf\x27\x1c": ".7z"}
 
 
+SIZES: dict[Path, int] = {}  # the files of a plan being made: their folder's listing gave it
+
+
+def size_of(path: Path) -> int:
+    """A file's size: what the plan's listing noted, else asked (a rule run outside a plan)."""
+    known = SIZES.get(path)
+    return path.stat().st_size if known is None else known
+
+
 def sniff(path: Path) -> tuple[str, int] | None:
     """(suffix, size) of the format this file starts with, from the carver's sizers;
     size -1 when the file starts with a signature but its structure does not walk."""
-    size = path.stat().st_size
+    size = size_of(path)
     if size < 16:
         return None
     with open(path, "rb") as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as m:
@@ -55,7 +64,7 @@ class ZeroByte(SanitizerRule):
     rule_id, category, cost = "core.zero_byte", "health", 1
 
     def inspect(self, path: Path, ctx: RuleContext) -> list[dict]:
-        empty = path.stat().st_size == 0
+        empty = size_of(path) == 0
         return [ctx.finding(self.rule_id, path, "empty file", "trash")] if empty else []
 
 
@@ -75,14 +84,14 @@ class Identity(SanitizerRule):
     rule_id, category, cost = "core.extension", "identity", 2
 
     def applies_to(self, path: Path) -> bool:
-        return path.stat().st_size >= 16
+        return size_of(path) >= 16
 
     def inspect(self, path: Path, ctx: RuleContext) -> list[dict]:
         found = sniff(path)
         if found is None:
             return []
         real, length = found
-        ext, size = path.suffix.lower(), path.stat().st_size
+        ext, size = path.suffix.lower(), size_of(path)
         if length != size:
             what = (
                 "truncated or corrupt" if length < 0 else f"{size - length} bytes of trailing data"
@@ -106,7 +115,7 @@ class Duplicates(BatchRule):
         renames = {f["path"] for f in earlier if f["action"] == "rename"}
         by_size: dict[int, list[Path]] = {}
         for path in files:
-            by_size.setdefault(path.stat().st_size, []).append(path)
+            by_size.setdefault(size_of(path), []).append(path)
         todo = [p for same in by_size.values() if len(same) > 1 for p in same]
         step, by_hash = Step(ctx.sink, "hash", "Hashing files:", len(todo)), {}
         for path in todo:

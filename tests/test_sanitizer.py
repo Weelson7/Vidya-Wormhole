@@ -89,6 +89,37 @@ def bump(path: Path, data: bytes) -> None:
     os.utime(path, ns=(seen, seen + 1_000_000_000))
 
 
+class PlanAsksOnceTests(unittest.TestCase):
+    def test_a_plan_takes_each_size_from_its_folders_listing(self) -> None:
+        """Five rules asked each file's size: the listing gives it once. The findings are the
+        ones a rule gives when it asks itself, and nothing is kept after the plan."""
+        from unittest import mock
+
+        from viwo.core import sanitizer_rules
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = make_workspace(Path(tmp))
+            (ws / "png" / "deep" / "er").mkdir(parents=True)
+            (ws / "png" / "deep" / "er" / "none.bin").write_bytes(b"")
+            (ws / "txt" / "plain.txt").write_bytes(b"nothing to find in this file")
+            asked, real = [], Path.stat
+
+            def stat(self, **kwargs):
+                asked.append(self.name)
+                return real(self, **kwargs)
+
+            with mock.patch.object(Path, "stat", stat):
+                plan = sanitizer.plan(ws)
+            found = sorted((f["path"], f["rule"]) for f in plan["findings"])
+            self.assertNotIn("plain.txt", asked)  # no finding: never asked for by a rule
+            self.assertEqual(sanitizer_rules.SIZES, {})  # this plan's notes are gone
+            with mock.patch.object(sanitizer, "SIZES", mock.MagicMock()):  # every rule asks
+                again = sanitizer.plan(ws)
+            self.assertEqual(sorted((f["path"], f["rule"]) for f in again["findings"]), found)
+            self.assertIn(("png/deep/er/none.bin", "core.zero_byte"), found)
+            self.assertEqual(plan["scanned"], 10)
+
+
 class StaleBasisTests(unittest.TestCase):
     """SQC-CLEAN-03: an action whose justification rests on another file (the copy a duplicate
     is "the same bytes as", a source a plugin rule judged it against) is held back and said
