@@ -153,6 +153,7 @@ def collect(
         report.scanned += 1
         ticker.tick(note=f"{report.collected:,} collected")
         _take(src, digest, folder, source, (report, known))
+    ticker.end(f"{report.collected:,} collected")
     return report
 
 

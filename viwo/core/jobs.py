@@ -116,7 +116,8 @@ class JobRunner:
             job.result = fn(job.job_id, sink, job.cancel)
             job.state = "cancelled" if job.cancel.cancelled else "succeeded"
         except ViwoError as exc:
-            job.state = "cancelled" if exc.code == "cancelled" else "failed"
+            asked = exc.code == "cancelled" or job.cancel.cancelled  # the user's stop, said so
+            job.state = "cancelled" if asked else "failed"
             job.error = exc.to_dict()
         except KeyboardInterrupt:  # Ctrl+C in the CLI: the after hooks still hear of it
             job.state = "cancelled"

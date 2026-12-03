@@ -126,10 +126,9 @@ def analyze_command(rt, args) -> Envelope:
     if args.open is not None:
         opened = open_in(rt, req, args.open)
         if not getattr(args, "quiet", False):
-            print(
-                f"[ANALYZE] {opened['label']} running (pid {opened['pid']}); close it to return",
-                file=sys.stderr,
-            )
+            up = f"{opened['label']} running (pid {opened['pid']}); close it to return"
+            for line in [*opened.get("notes", ()), up]:  # its backend's own lines first
+                print(f"[ANALYZE] {line}", file=sys.stderr)
         wait_for(opened["pid"])  # the tool is ViWo's child: it would die with this process
         return Envelope.success(opened)
     with held(args.workspace, args.game):  # .analysis/ lands in it: busy while another run holds it

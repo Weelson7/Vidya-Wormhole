@@ -37,7 +37,8 @@ class MitmproxyGui(Handoff):
         flows = (ctx.staging / "flows.mitm").resolve()
         proxy, web = free_port(), free_port()
         ctx.log(  # never silent: where to point the game, and what HTTPS needs
-            f"mitmproxy listens on 127.0.0.1:{proxy} (its window: http://127.0.0.1:{web}/). "
+            f"mitmproxy listens on 127.0.0.1:{proxy}; its window opens in your browser by itself "
+            f"(port {web}: the page needs the token mitmproxy puts in the address it opens). "
             f"Point {target.paths[0].name} or the system proxy at it; HTTPS shows once you trust "
             f"mitmproxy's certificate (open http://mitm.it through the proxy). Flows: {flows}",
             "warn",

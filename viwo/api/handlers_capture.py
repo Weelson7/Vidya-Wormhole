@@ -136,7 +136,14 @@ def run_attach(app: App, d: dict) -> dict:
     req = AttachRequest(
         game, app.workspace, key, str(d.get("tool", "")), pid, bool(d.get("confirm"))
     )
-    return safe(lambda: {"success": True, **attach(app.rt, req)})
+
+    def run() -> dict:
+        opened = attach(app.rt, req)
+        for line in opened["warnings"]:  # a toast goes away: the activity console keeps them
+            app.log(f"[ATTACH:WARN] {line}")
+        return {"success": True, **opened}
+
+    return safe(run)
 
 
 CAPTURE_GET: dict[str, Callable[[App, dict], Any]] = {

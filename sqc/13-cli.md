@@ -61,8 +61,7 @@ Steps:
 Expected: 1: `outer.zip` and the nested `inner.zip` unpacked (`Unpacked 2 archive(s), 3 file(s)`,
 `Backends: py-zipfile x2`), `voice\hello.ogg` under `outer.zip!nested_inner.zip\`. 2: `extra.tar.gz:
 1 entr(ies) whose name leads out of the folder skipped` and `FAILED : ...` in the summary (JSON
-`data.failures`); `escape.txt` written nowhere. 3: `viwo: refused: the output folder (...) holds
-files and is not a ViWo workspace: ...`, exit 3.
+`data.failures`); `escape.txt` written nowhere. 3: `viwo: refused: C:\sqc\_unpack is not empty`, exit 3.
 
 ## SQC-CLI-06 (P0) `viwo replay`
 
@@ -214,13 +213,13 @@ record: `viwo: not_found: no extraction run record: extract into this workspace 
 | SQC-CLI-02 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |
 | SQC-CLI-03 | PASS | 1.36.0+search+apk (unreleased) | `info` has no ViWo version line (diag's `about.json` has it) | agent | 2026-11-23 |
 | SQC-CLI-04 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |
-| SQC-CLI-05 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |
+| SQC-CLI-05 | PASS | 1.36.0+search+apk (step 2); 1.46.2 (steps 1, 3) | Steps 1 and 3 again at 1.46.2 on the fixture in a scratch folder: `Unpacked 2 archive(s), 3 file(s)`, `Backends: py-zipfile x2`; into the now non-empty folder `refused: ... is not empty`, exit 3 (the text of step 3 follows the guard decision of 2026-12-03). | agent | 2026-11-23 |
 | SQC-CLI-06 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |
 | SQC-CLI-07 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |
 | SQC-CLI-08 | NOT RUN | 1.36.0+search+apk (unreleased) | a real download: not allowed in this run (the refusal path ran in SQC-SEC-04) | agent | 2026-11-23 |
 | SQC-CLI-09 | PASS | 1.36.0+search+apk (unreleased) | contract line now `1.2` | agent | 2026-11-23 |
 | SQC-CLI-10 | PASS | 1.40.2 | the second `viwo serve --port 8193 --no-browser` answered `viwo: cannot listen on 127.0.0.1:8193: ...`, exit 2, while the first kept serving (see SQC-SEC-08) | agent | 2026-12-02 |
-| SQC-CLI-11 | BLOCKED | 1.36.0+search+apk (unreleased) | not on the tip: this worktree is at `v1.36.0` and `v1.37.0` exists. Step 1 `1.36.0`; step 2 `version: 1.36.0 is not past the latest tag v1.37.0...`, exit 1; step 3 `git describe` = `v1.36.0`; steps 4-5 NOT RUN (no commits or edits allowed here) | agent | 2026-11-23 |
+| SQC-CLI-11 | BLOCKED | 1.45.2 | again not on the tip (2026-12-03): this worktree is at `v1.45.2` (e81d14e) and `v1.46.1` exists. Step 1 `1.45.2`, exit 0; step 2 `version: 1.45.2 is not past the latest tag v1.46.1. Commit with: ...`, exit 1 (the commit guard, as the check says for a worktree behind the tip); step 3 `git describe --tags --abbrev=0` = `v1.45.2`; steps 4-5 NOT RUN (a commit and a version bump: not allowed in this pass). Needs the branch tip | agent | 2026-12-03 |
 | SQC-CLI-12 | PASS | 1.36.0+search+apk (unreleased) | the fake tools' VERSION column reads `Traceback (mos...` (they do not answer a version probe) | agent | 2026-11-23 |
 | SQC-CLI-13 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |
 | SQC-CLI-14 | PASS | 1.41.1 | as on 2026-11-23; the two blemishes are gone: a run whose stages all took under a second ends `Time: 0 s` (no dangling colon), and counts read `Collected 4,100 file(s)` (unit level, not re-run on Freedoom) | agent | 2026-12-02 |

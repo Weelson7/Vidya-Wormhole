@@ -131,13 +131,17 @@ class SubprocessRunner(ProcessRunner):
         for thread in threads:
             thread.start()
         timed_out = False
-        while proc.poll() is None:
-            expired = deadline is not None and time.monotonic() > deadline
-            if expired or (cancel is not None and cancel.cancelled):
-                self._kill_tree(proc)
-                timed_out = True
-                break
-            time.sleep(0.1)
+        try:
+            while proc.poll() is None:
+                expired = deadline is not None and time.monotonic() > deadline
+                if expired or (cancel is not None and cancel.cancelled):
+                    self._kill_tree(proc)
+                    timed_out = True
+                    break
+                time.sleep(0.1)
+        except BaseException:  # Ctrl+C in the CLI: the tool and its children end with ViWo
+            self._kill_tree(proc)
+            raise
         proc.wait()
         for thread in threads:  # daemon pumps; a grandchild may still hold the pipes
             thread.join(timeout=1)

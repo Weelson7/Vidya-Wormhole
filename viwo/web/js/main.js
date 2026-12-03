@@ -202,11 +202,12 @@ async function pollLogs() {
 
 async function boot() {
   setTheme(pref("theme") || "wormhole");
-  if (!hasToken()) {
+  if (hasToken()) await loadPluginModules(api, ui); // add-on views and panels register before the shell is built
+  buildShell();
+  if (!hasToken()) { // after the shell: building it refills #main
     $("#main").prepend(h("div", { class: "alert", "data-kind": "err" }, h("b", {}, "NO API TOKEN"),
       h("p", {}, "This page was not opened from ViWo's server, so nothing will load. Start ViWo with `viwo serve` (or Start.py) and open the address it prints.")));
-  } else await loadPluginModules(api, ui); // add-on views and panels register before the shell is built
-  buildShell();
+  }
   $("#dock-toggle").addEventListener("click", () => setDock(!state.dockOpen));
   $("#ws-btn").addEventListener("click", openWorkspaceDialog);
   $("#game-btn").addEventListener("click", pickGame);

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import random
+import subprocess
 import sys
 import tempfile
 import time
@@ -58,6 +59,17 @@ class RunnerTests(unittest.TestCase):
         cancel = SimpleNamespace(cancelled=True)
         self.assertTrue(runner.run(slow, timeout=60, cancel=cancel).timed_out)
         self.assertLess(time.monotonic() - started, 30)
+        calls = iter([None, KeyboardInterrupt()])  # Ctrl+C while the tool runs: it ends too
+
+        def interrupted(seconds):
+            if (effect := next(calls, None)) is not None:
+                raise effect
+
+        child = subprocess.Popen(slow, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        with mock.patch.object(_shared.time, "sleep", interrupted):
+            with self.assertRaises(KeyboardInterrupt):
+                runner._stream(child, None, None, lambda line: None)
+        self.assertIsNotNone(child.wait(10))  # killed, not left to finish its minute
         env = runner.run(_py("import os; print(os.environ['VIWO_X'])"), env={"VIWO_X": "y"})
         self.assertEqual(env.stdout.strip(), "y")
         self.assertEqual(runner.python_executable, sys.executable)

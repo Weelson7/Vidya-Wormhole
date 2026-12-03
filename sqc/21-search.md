@@ -103,8 +103,9 @@ Steps:
 Expected:
 - 1: `Saved: C:\sqc\_ws\se1\.search\<yyyymmdd-hhmmss>-text.json`; the folder now holds
   `.viwo-workspace` and `.search\`.
-- 2: `viwo: refused: C:\sqc\_ws\se-other is not a ViWo workspace: no search results are written
-  there`, hint `give an empty folder or a ViWo workspace`, exit 3, nothing written.
+- 2: `Saved: C:\sqc\_ws\se-other\.search\<stamp>-text.json`, exit 0: the folder holds `mine.txt`
+  and `.search\` and gets no `.viwo-workspace` (a folder of the user's own takes ViWo's own
+  dot-folder and stays theirs; doc 3.1).
 - 3: `viwo: refused: the results folder (C:\sqc\se\res) is inside the game folder (C:\sqc\se)`,
   exit 3, `C:\sqc\se\res` not created.
 - 4: `Searching 0 file(s) ... (workspace)`: its dot entries (`.search`, the marker) are left out; the
@@ -216,10 +217,10 @@ clipboard.
 | SQC-SE-04 | PASS | 1.36.0+search+apk (unreleased) | one hit at 0x7ffffd | agent | 2026-11-23 |
 | SQC-SE-05 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |
 | SQC-SE-06 | PASS | 1.36.0+search+apk (unreleased) | Chocolate Doom 3.1.0 exe | agent | 2026-11-23 |
-| SQC-SE-07 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |
+| SQC-SE-07 | PASS | 1.36.0+search+apk (steps 1, 4); 1.46.2 (steps 2, 3) | Steps 2 and 3 again at 1.46.2 by the CLI (step 2 rewritten for the decision of 2026-12-03): 2 `Saved: ...\se-other\.search\<stamp>-text.json`, exit 0, `mine.txt` and `.search` there, no marker; 3 `refused: the results folder (...\res) is inside the game folder`, exit 3, `res` not created. | agent | 2026-11-23 |
 | SQC-SE-08 | PASS | 1.36.0+search+apk (unreleased) | `Cannot read a.txt: Permission denied` | agent | 2026-11-23 |
 | SQC-SE-09 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |
 | SQC-SE-10 | PASS | 1.36.0+search+apk (unreleased) | run against a live server on port 8192; four `[FAILED]` lines seen | agent | 2026-11-23 |
-| SQC-SE-11 | PASS (but COPY PATCH) | 1.36.0+search+apk (unreleased) | headless Edge over CDP: steps 1-5 as written (the error toast checked after 6 s, not 10); COPY PATCH NOT RUN: a headless page has no focus (`Document is not focused`), needs a person | agent | 2026-11-23 |
+| SQC-SE-11 | PASS | 1.45.2 | steps 1-4 as at 1.36.0 (2026-11-23). Step 5 again in headless Edge with focus emulation and the clipboard permission granted over CDP: `3 IN 2 FILE(S)`, `SEARCHED 4 of 4 file(s), 9,437,244 bytes`, action bar `3 hit(s) in 2 of 4 file(s)`; `COPY PATCH` put `{"file": "a.txt", "pattern": "48 65 61 6C 74 68 20 79", "at": 0, "patched": ""}` on the clipboard and toasted `DONE Patch entry copied: fill in "patched" and add it to a patch set's patches (PATCHING › PATCHES + MODS).` | agent | 2026-12-03 |
 | SQC-SE-12 | PASS | 1.36.0+search+apk (unreleased) | `ready`, offset 507765 | agent | 2026-11-23 |
-| SQC-SE-13 | PASS steps 1-4; NOT RUN step 5 | 1.44.0 | Free Download Manager 6.33.2 `fdm.exe` (10.5 MB, sha256 unchanged after): step 1 in under 1 s, 2 references, 12 constants; step 2 `mov r9d, 0x2001f`, `sig 41 B9 1F 00 02 00 45 33 C0 48 8D 15 at 2`; step 3 one string (a Qt meta-object name), 0 references, exit 0; step 4 exit 2; the panel not opened in a browser (the UI lint and smoke tests pass) | agent | 2026-12-02 |
+| SQC-SE-13 | PASS | 1.44.0 (steps 1-4); 1.45.2 (step 5) | Free Download Manager 6.33.2 `fdm.exe` (10.5 MB, sha256 unchanged after): step 1 in under 1 s, 2 references, 12 constants; step 2 `mov r9d, 0x2001f`, `sig 41 B9 1F 00 02 00 45 33 C0 48 8D 15 at 2`; step 3 one string (a Qt meta-object name), 0 references, exit 0; step 4 exit 2. Step 5 (1.45.2, 2026-12-03, headless Edge): 2 hits; WHO USES IT, `0x2001f` / `0x20019`, FIND -> `PE x64`, `2 REFERENCE(S)`, `1 CONSTANT(S)`, the row `lea rdx, [rip + 0x3f942a]`, `-2 mov r9d, 0x2001f = 131103 (4 byte(s) @ 0x69988: 1f 00 02 00) → 19 00 02 00`; COPY PATCH put `{"file": "fdm.exe", "pattern": "41 B9 1F 00 02 00 45 33 C0 48 8D 15", "at": 2, "patched": "19 00 02 00"}` on the clipboard | agent | 2026-12-03 |

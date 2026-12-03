@@ -70,4 +70,5 @@ def attach(rt, req: AttachRequest) -> dict:
     if tools[choice]["slot"] == "attach.debug":
         ctx.options = {"pid": _pid(rt, req, target.paths[0])}
     opened = launch(rt, rt.backends[choice], target, ctx)
-    return {**opened, "attached": int(ctx.options.get("pid") or 0), "warnings": warnings}
+    said = warnings + opened.pop("notes")  # the tool's own lines: shown with the warnings
+    return {**opened, "attached": int(ctx.options.get("pid") or 0), "warnings": said}

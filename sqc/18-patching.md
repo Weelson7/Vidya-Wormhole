@@ -116,7 +116,7 @@ Steps: PATCHING arm > PATCHES + MODS.
 4. MOD PACKAGE: switch `CHECK` / `PACK` / `APPLY` and read the labels.
 
 Expected: 1: panel `PATCH CHECK` with `OK`, `TITLE sqc chocolate`, the table `FILE STATUS OFFSET
-REASON OLD NEW` with the three `ready` rows. 2: error box `PATCH APPLY FAILED // REFUSED FOR SAFETY`,
+REASON OLD NEW` with the three `ready` rows. 2: error box `PATCH APPLY FAILED // REFUSED`,
 `code: refused`, nothing written into the folder. 3: `PATCH APPLY FAILED // IT DID NOT WORK`, the
 mismatch message, `code: failed`. 4: the labels follow the action (`MOD ZIP`, `MOD ZIP TO WRITE` +
 `NAME`, `MOD ZIPS IN LOAD ORDER`).
@@ -131,5 +131,5 @@ mismatch message, `code: failed`. 4: the labels follow the action (`MOD ZIP`, `M
 | SQC-PAT-04 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |
 | SQC-PAT-05 | PASS | 1.41.0 | steps as on 2026-11-23. The case seen beyond the steps (two mods writing the same bytes, the later declaring `--after`) now applies: the later one's bytes win, the earlier one's other changes stay, state `over`; a mod made for another version is refused before the copy is made (`nothing was written`). Unit-tested (`tests/test_mods.py`), not re-run on Chocolate Doom | agent | 2026-12-02 |
 | SQC-PAT-06 | PASS | 1.36.0+search+apk (unreleased) | | agent | 2026-11-23 |
-| SQC-PAT-07 | PASS (steps 1-3) / NOT RUN (step 4) | 1.36.0+search+apk (unreleased) | steps 1-3 in headless Edge; step 4 needs eyes (labels only) | agent | 2026-11-23 |
+| SQC-PAT-07 | PASS | 1.36.0 (steps 1-3); 1.45.2 (step 4) | steps 1-3 in headless Edge at 1.36.0 (2026-11-23); step 3 again on 2026-12-03: `PATCH APPLY FAILED // IT DID NOT WORK the patch set does not fit this game: chocolate-doom.exe: mismatch (found 43 68 at 0x7bf39)`, `code: failed`. Step 4 read in headless Edge (visible labels): CHECK -> `MOD ZIP` (+ `PATCHED COPY (NOT USED BY CHECK)`, no NAME); PACK -> `MOD ZIP TO WRITE`, `PATCHED COPY TO PACK (ITS CHANGES BECOME THE MOD)`, `NAME`; APPLY -> `MOD ZIPS IN LOAD ORDER`, `PATCHED COPY TO APPLY THEM INTO`, no NAME | agent | 2026-12-03 |
 | SQC-PAT-08 | PASS (fixture) | 1.42.0 | on the PE fixture of `tests/test_patch_update.py`: `current`; after 16 bytes inserted `game changed`, plan `moved` 0x210 -> 0x220, update `applied: 1`, `verified`, the copy patched at 0x220, the game untouched; after the place was zeroed `lost: 1` and `nothing was written`. Not run on Chocolate Doom | agent | 2026-12-02 |

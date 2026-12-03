@@ -219,6 +219,22 @@ class SelectionTests(unittest.TestCase):
 
 
 class JobMemoryTests(unittest.TestCase):
+    def test_a_job_the_user_cancelled_ends_cancelled_whatever_its_tool_said(self) -> None:
+        from viwo.contracts import ViwoError
+        from viwo.core.jobs import JobRunner
+
+        def stopped(job_id, sink, cancel):  # a tool killed by the cancel reports its own failure
+            cancel.cancel()
+            raise ViwoError("failed", "the analyzer timed out or was cancelled")
+
+        def broke(job_id, sink, cancel):
+            raise ViwoError("failed", "the tool ended with an error")
+
+        runner = JobRunner()
+        job = runner.submit("analyze", stopped, background=False)
+        self.assertEqual((job.state, job.error["code"]), ("cancelled", "failed"))
+        self.assertEqual(runner.submit("analyze", broke, background=False).state, "failed")
+
     def test_a_long_server_keeps_recent_and_running_jobs_only(self) -> None:
         import threading
 

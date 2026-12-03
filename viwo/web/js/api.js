@@ -38,7 +38,7 @@ async function request(method, url, body) {
   let json = null;
   try { json = await res.json(); } catch { /* non-JSON body */ }
   if (!json) throw new ApiError(`HTTP ${res.status} ${res.statusText}`, { code: "http" });
-  if (json.code === "token") staleToken();
+  if (json.code === "token" && TOKEN) staleToken(); // a page that never had one says so instead (main.js)
   return json;
 }
 

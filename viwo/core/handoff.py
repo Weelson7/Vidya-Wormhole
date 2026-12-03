@@ -30,14 +30,18 @@ def offered(rt, family: str, kind: str, own: str = "") -> list[dict]:
 
 
 def launch(rt, backend, target, ctx) -> dict:
-    """Prepare the target and start the tool as a tracked child; what was started."""
+    """Prepare the target and start the tool as a tracked child; what was started, with what
+    the tool's backend said while preparing (`notes`: where to point the game, a first-run
+    window left to the user), so no caller can drop it."""
+    notes, heard = [], ctx.progress
+    ctx.progress = lambda event: (notes.append(event.message), heard(event))[1]
     spec = backend.prepare(target, ctx)
     if isinstance(spec, Outcome):
         raise failure(spec, f"{backend.backend_id} could not prepare the target")
     child = rt.os.process.launch(spec.argv, spec.cwd, spec.env)
     LAUNCHED[child.pid] = child
     tool = {"handoff": backend.backend_id, "label": backend.label}
-    return {**tool, "pid": child.pid, "target": target.key}
+    return {**tool, "pid": child.pid, "target": target.key, "notes": notes}
 
 
 def wait_for(pid: int, cancel: CancelToken | None = None) -> bool:

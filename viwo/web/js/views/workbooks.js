@@ -40,6 +40,7 @@ async function show() {
   S.tool = S.books.some((b) => b.tool === pref("wbTool")) ? pref("wbTool") : "";
   const want = S.books.find((b) => b.id === pref("wbOpen"));
   if (want) { pref("wbOpen", ""); S.sel = want.id; S.tool = want.tool; }
+  S.sel = S.sel || pref("wbLast") || ""; // the one that was open before a reload
   renderList();
   const shown = S.books.filter((b) => !S.tool || b.tool === S.tool);
   renderBook(shown.find((b) => b.id === S.sel) || shown[0]);
@@ -67,6 +68,7 @@ function renderList() {
 function renderBook(b) {
   if (!b) return fill(el.book, empty("NO WORKBOOK SELECTED", "Pick a workbook on the left."));
   S.sel = b.id;
+  pref("wbLast", b.id);
   el.list.querySelectorAll(".job").forEach((n) => (n.dataset.id === b.id ? n.setAttribute("aria-current", "true") : n.removeAttribute("aria-current")));
   const at = Math.min(Number(pref(`wb.${b.id}`)) || 0, b.steps.length - 1);
   const go = (i) => { pref(`wb.${b.id}`, String(i)); renderBook(b); };

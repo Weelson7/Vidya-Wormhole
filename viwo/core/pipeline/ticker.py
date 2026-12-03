@@ -9,15 +9,25 @@ class Ticker:
         self, say: Callable[[str], None] | None, label: str, total: int = 0, every: float = 1.0
     ):
         self.say, self.label, self.total, self.every = say, label, total, every
-        self.done, self.last = 0, time.monotonic()
+        self.done, self.last, self.said = 0, time.monotonic(), -1
 
     def tick(self, count: int = 1, note: str = "") -> None:
         self.done += count
         now = time.monotonic()
         if self.say is not None and now - self.last >= self.every:
             self.last = now
-            of = f" / {self.total:,}" if self.total else ""
-            self.say(f"{self.label} {self.done:,}{of}" + (f" ({note})" if note else ""))
+            self._tell(note)
+
+    def _tell(self, note: str = "") -> None:
+        of = f" / {self.total:,}" if self.total else ""
+        self.said = self.done
+        self.say(f"{self.label} {self.done:,}{of}" + (f" ({note})" if note else ""))
+
+    def end(self, note: str = "") -> None:
+        """The final count, said once whatever the interval: what reads the count from these
+        lines (the UI's counters) would otherwise stop at the last full second."""
+        if self.say is not None and self.done > max(self.said, 0):
+            self._tell(note)
 
 
 def clock(seconds: float) -> str:

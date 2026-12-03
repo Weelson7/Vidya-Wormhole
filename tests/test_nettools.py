@@ -53,6 +53,32 @@ class MitmproxyTests(unittest.TestCase):
                 self.assertEqual(level, "warn")
                 self.assertIn(value("--listen-port"), message)
                 self.assertIn("mitm.it", message)  # what HTTPS needs, said
+                self.assertNotIn(f"http://127.0.0.1:{value('--web-port')}/", message)  # it
+                self.assertIn("opens in your browser by itself", message)  # answers 403 bare
+
+    def test_what_a_tool_says_while_prepared_comes_back_with_the_launch(self) -> None:
+        """SQC-DYN-10: the proxy's "where to point the game" line was said to a context no
+        caller listened to. `launch` returns it, and still passes it on."""
+        from viwo.contracts.types import ProgressEvent
+        from viwo.core import handoff
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root, heard = Path(tmp), []
+            target = AnalysisTarget("game-exe", "native_binary", (root / "Game.exe",), "generic")
+            ctx, _ = self.ctx(root)
+            ctx.progress = heard.append
+            ctx.log = lambda m, level="info", stage="": ctx.progress(
+                ProgressEvent(m, level, "t", stage)
+            )
+            child = SimpleNamespace(pid=4242)
+            rt = SimpleNamespace(
+                os=SimpleNamespace(process=SimpleNamespace(launch=lambda *a: child))
+            )
+            opened = handoff.launch(rt, MitmproxyGui(), target, ctx)
+            handoff.LAUNCHED.pop(4242, None)
+            self.assertEqual(len(opened["notes"]), 1)
+            self.assertIn("Point Game.exe or the system proxy at it", opened["notes"][0])
+            self.assertEqual([e.message for e in heard], opened["notes"])  # and passed on
 
     def test_a_missing_tool_is_unavailable_with_its_hint(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

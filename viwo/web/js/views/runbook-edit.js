@@ -123,8 +123,9 @@ function inputRow(W, inp, i, redraw) {
       : input("grow rb-in-def", inp.default, "default (optional)", (x) => { inp.default = x; }));
 }
 
-function jsonBlock(W, redraw, err) {
+function jsonBlock(W, redraw, err, hold) {
   const area = h("textarea", { class: "input mono rb-json-src", rows: "14", spellcheck: "false", value: JSON.stringify(serialize(W), null, 1) });
+  hold.edited = () => (area.isConnected && area.closest("details").open && area.value !== JSON.stringify(serialize(W), null, 1) ? area.value : null);
   const apply = () => {
     let parsed;
     try { parsed = working(JSON.parse(area.value)); } catch (e) { err.textContent = `Not valid JSON: ${e.message}`; return; }
@@ -141,8 +142,13 @@ export function editor(book, kinds, { onSave, onCancel }) {
   const host = h("div", { class: "rb-edit col" });
   const err = h("p", { class: "note warn-text rb-edit-err" });
   const redraw = () => { err.textContent = ""; fill(host, body()); };
+  const hold = { edited: () => null }; // the JSON block's text when it was edited and not applied
   const save = async () => {
     err.textContent = "";
+    const typed = hold.edited();
+    if (typed !== null) { // SAVE takes what is on screen: the JSON as typed, or nothing at all
+      try { Object.assign(W, working(JSON.parse(typed))); } catch (e) { err.textContent = `Not valid JSON: ${e.message}`; return; }
+    }
     try { await onSave(serialize(W)); } catch (e) { err.textContent = e.message || "Not saved."; }
   };
   const addStep = () => { W.steps.push({ t: "action", title: "New step", do: kinds[0] || "survey", opts: [] }); redraw(); };
@@ -160,7 +166,7 @@ export function editor(book, kinds, { onSave, onCancel }) {
     h("h4", { class: "lbl" }, "STEPS"),
     h("div", { class: "col rb-steps" }, W.steps.map((s, i) => stepCard(W, s, i, kinds, redraw))),
     h("div", { class: "row" }, btn("ADD STEP", addStep, "sm ghost")),
-    jsonBlock(W, redraw, err),
+    jsonBlock(W, redraw, err, hold),
     h("div", { class: "row rb-edit-actions" }, btn("SAVE", save, "primary"), btn("CANCEL", onCancel, "ghost")),
   ];
   redraw();

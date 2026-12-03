@@ -251,6 +251,22 @@ an option, or turn it into a warning.
 - Kept, as the owner's own engineering rules: secrets refused in the ini (given per run),
   https-only checksummed downloads (`[tools]` points at anything installed by hand).
 
+### Left by the SQC pass of 2026-12-03 (files 01 to 22 run in the real UI)
+- [ ] `needs_key` cannot be reached from the UI: an encrypted archive is a warning in a run
+  that completes (as SQC-EXT-07 asks), so the `ENCRYPTION KEY NEEDED` box never shows and the
+  warning points at no key field. Link the warning to ENGINE OPTIONS?
+- [ ] A killed `viwo capture` leaves qrenderdoc and renderdoccmd running (SQC-CAP-04 allows
+  ending them by hand; the tree of a killed ViWo is not ViWo's to end, a job object would be).
+- [ ] Small: EXTRACT's cancelled box has its own NEXT text; a recorded runbook's summary
+  holds the recording time.
+- [ ] The fixes of this pass's UI findings (the token alert, FILES SCANNED, the runbook SAVE,
+  the workbook kept over a reload, INSTALL ALL MISSING, the landing with reduced motion, the
+  SORT undo toast) are unit-tested where they have a server side and not yet re-run in a
+  browser.
+- Still NOT RUN, by what it needs: a real game of the engine (Unity, Unreal, IL2CPP, Ren'Py,
+  anti-cheat titles), Frida and the worker packages, a network install, a guest OS or a
+  LibVMI host, Firefox, a second machine, a frozen build.
+
 ### Docs the audit found stale
 - [ ] The coverage figures disagree and are both old (`CONFORMANCE.md` 17.5: 98.6 / 95.3 at
   1.6.23; HANDOFF: 98.2 / 95.0 at 1.20.58). Measure again.

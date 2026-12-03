@@ -4,6 +4,31 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.46.2 (2026-12-03)
+The manual checks of `sqc/` files 11 to 22, run in the real UI and on running programs (49
+checks: headless Edge on a live server, Chocolate Doom under RenderDoc, x64dbg and Cheat
+Engine, Ghidra, a QEMU guest), and what they found, fixed.
+- **The NO API TOKEN alert never showed**: it was put on the page, then the page's shell was
+  built over it. A page without a token also reloaded itself once for nothing.
+- **FILES SCANNED stopped short of the run record** (6,281 shown for 6,679; 0 for a small
+  game): the count was said at most once a second and never at the end. The final count is
+  said once.
+- **Ctrl+C left Ghidra running** for up to half a minute after `viwo` had gone: a tool's
+  process tree now ends with the command. **A cancelled analysis was shown as failed**: a job
+  the user cancels ends `cancelled`, whatever its tool reported on the way down.
+- **"Continue in mitmproxy" never said where to point the game**: the proxy's port and what
+  HTTPS needs were said to a context nobody listened to, in the CLI, the API and the log. What
+  a tool's backend says while it is prepared now comes back with the launch (also x64dbg's and
+  Cheat Engine's first-run notes), is shown with the warnings and stays in the activity
+  console. The line no longer names a web address that answered 403.
+- **RUNBOOKS: SAVE dropped JSON typed into the escape hatch and not applied**, without a word.
+  It now takes the JSON as typed, or refuses with `Not valid JSON: ...` and writes nothing.
+- WORKBOOKS: the workbook that was open is open again after a reload.
+- The result rows the two passes wrote say the version they were run on (1.45.2), not the
+  version of the commit that carries them; what was run or fixed afterwards says its own.
+- The checks the guard decision of 1.46.0 changed are rewritten and run again
+  (SQC-CLI-05, SQC-SE-07), and SQC-ISO-10 step 6 now states VirtualBox's real-mode wall.
+
 ## 1.46.1 (2026-12-03)
 Tested and profiled again after 1.46.0 (132 CLI operations on 1.45.2 and 1.46.0 back to back,
 the server's routes and workflows, the dynamic and isolation arms, the page load): every
