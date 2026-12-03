@@ -52,6 +52,10 @@ def text(d: dict) -> str:
         if hit.get("section") is not None:
             where += f" {hit['section']} rva {hit['rva']:#x} va {hit['va']:#x}"
         lines += [where, f"    {hit['before']} [{hit['match']}] {hit['after']}".rstrip()]
+        if hit.get("gameFile"):
+            lines.append(f"    game file {hit['gameFile']}")
+        if (hit.get("patch") or {}).get("note"):
+            lines.append(f"    {hit['patch']['note']}")
         sig = hit.get("signature") or {}
         if "pattern" in sig:
             lines.append(f"    sig {sig['pattern']} at {sig['at']}")

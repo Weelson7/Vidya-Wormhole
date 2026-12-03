@@ -55,9 +55,10 @@ class _Run:
         tell(self.sink, message, STAGE, level)
 
 
-def find(file: Path, what: dict, ask: code.Ask | None = None, sink=None, save_to=None) -> dict:
+def find(file: Path, what: dict, ask=None, sink=None, save_to=None, name: str = "") -> dict:
     """References to `what` ({"text": words} or {"at": file offset}) in `file`, with the
-    constants around each; saved under `save_to` (a workspace) when one is given."""
+    constants around each; saved under `save_to` (a workspace) when one is given. `name`: the
+    file's path in the game, which its patch entries name (its own name when not known)."""
     began = time.monotonic()
     if not file.is_file() or not file.stat().st_size:
         raise ViwoError("not_found", f"no file to read at {file}", hint="one exe, dll or so")
@@ -66,7 +67,7 @@ def find(file: Path, what: dict, ask: code.Ask | None = None, sink=None, save_to
         if image is None:
             why = f"{file.name} is no PE or ELF image: it has no addresses to refer to"
             raise ViwoError("invalid_request", why, hint="`viwo search` finds the text itself")
-        run = _Run(data, image, ask or code.Ask(), file.name, sink, code.engine(image))
+        run = _Run(data, image, ask or code.Ask(), name or file.name, sink, code.engine(image))
         _limits(run)
         targets = _targets(run, what)
         for n, target in enumerate(targets, 1):

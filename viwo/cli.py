@@ -232,12 +232,18 @@ def main(argv: list[str] | None = None) -> int:
         envelope = Envelope.failure(ViwoError("cancelled", "stopped by Ctrl+C"))
     except Exception as exc:  # never a traceback for the user
         envelope = Envelope.failure(
-            ViwoError(
-                "internal",
-                f"{type(exc).__name__}: {exc}",
-                hint=DIAG,
-            )
+            ViwoError("internal", f"{type(exc).__name__}: {exc}", hint=DIAG)
         )
+    return _said(args, envelope)
+
+
+def _said(args, envelope: Envelope) -> int:
+    """The answer printed (JSON, or text and its warnings), and the exit code. Output that goes
+    to a file or a pipe is UTF-8: a name in any script never ends the run (the console keeps
+    its own code page)."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure") and not stream.isatty():
+            stream.reconfigure(encoding="utf-8", errors="replace")
     if args.json:
         print(json.dumps(envelope.to_dict(), indent=2, default=str))
     elif not envelope.ok:

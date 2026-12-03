@@ -122,14 +122,15 @@ function patchEntry(x) {
 async function copyPatch(x) {
   try {
     await navigator.clipboard.writeText(JSON.stringify(patchEntry(x), null, 1));
-    toast("Patch entry copied: fill in \"patched\" and add it to a patch set's patches (PATCHING › PATCHES + MODS).", "ok");
+    if (x.patch?.note) toast(`Patch entry copied, but ${x.patch.note}.`, "warn");
+    else toast("Patch entry copied: fill in \"patched\" and add it to a patch set's patches (PATCHING › PATCHES + MODS).", "ok");
   } catch (err) { toastErr(err, "copy failed: "); }
 }
 
 /** From a hit to the code that uses it: a text hit by its words, any other by its offset. */
 function who(res, x) {
   const what = res.query.kind === "text" ? { text: res.query.value } : { at: x.offset };
-  fill(el.refs, refsPanel(code("search"), { target: res.target, file: x.file, ...what }));
+  fill(el.refs, refsPanel(code("search"), { target: res.target, file: x.file, gameFile: x.gameFile, ...what }));
   el.refs.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 

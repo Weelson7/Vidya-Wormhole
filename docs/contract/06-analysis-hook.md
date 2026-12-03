@@ -194,7 +194,9 @@ only reads, takes no workspace lock and runs nothing.
   goes to `signature`, which reads the file at most once per start), or `{error}` when
   none of up to 64 bytes is unique. `signature` counts overlapping occurrences, as a pattern
   matches, so the AOB resolves to exactly that hit. A hit's `patch` or signature plus the bytes
-  you want is a patch set entry (doc 18.8); its `file` is relative to what was searched.
+  you want is a patch set entry (doc 18.8); its `file` is relative to what was searched; in a
+  workspace it is the game file the hit's file was copied from (`gameFile`), and a hit inside a
+  container says so (`patch.note`, printed by the CLI, the GUI's copy toast).
 - **Report.** `{target, kind, query {kind, value, tried, notes}, limits, files, searched, bytes,
   hitCount, filesWithHits, capped, unreadable, warnings, seconds, hits, saved}` written to
   `<workspace>/.search/<stamp>-<kind>.json`. The workspace is `--workspace` (CLI) or the active
@@ -276,7 +278,10 @@ uses them and the constants beside that code. One executable, only read.
 | STRINGS | every string holding the words, any case, as UTF-8 and UTF-16LE (at most 20 occurrences, said beyond). Code refers to a string's first byte, so each occurrence is tried from the start of the plain-ASCII run before it, from the start of the run of any characters before it, and from the words themselves. `--at OFFSET` starts from a file offset instead (a search hit, a global) |
 | REFERENCES | every place that addresses the target: the address stored as a pointer (4 or 8 bytes), an x64 RIP-relative displacement (found by exact arithmetic over the code, not by disassembling it all), in a 64-bit file also the address's lower 4 bytes inside code (kept only when the instruction there is read and points at it). A pointer found in data is followed once: the code that reads that pointer is listed too (`via`). At most 50 per target, said beyond |
 | INSTRUCTION | capstone (BSD, the pinned Python package of `patch.bytes`) reads the instruction at each code reference: from the function's start when the file lists its functions, else from up to 192 bytes before it. A place where no instruction read points at the target is listed as `unread` (data inside code, or a chance match) |
-| CONSTANTS | the constants (immediates) of the instructions within `--window` (default 40) each side, jump and call targets left out, nearest first: offset, size, value, the instruction, and a **patch set entry** (`file`, `offset`, `original`; doc 18.8). `--value N` keeps only the constants equal to N (without it the nearest 12 per reference, the rest counted). `--to M` fills in `patched`, or says why M does not fit: a one-byte constant the CPU widens with its sign holds -128..127 |
+| CONSTANTS | the constants (immediates) of the instructions within `--window` (default 40) each side, jump and call targets left out, nearest first: offset, size, value, the instruction, and a **patch set entry** (`file`, `offset`, `original`; doc 18.8). Its `file` is the
+executable's path in the game: from SEARCH, the path in the searched folder (or the hit's
+`gameFile`); in the CLI, relative to `--game GAME` (without it the file's own name, and that is
+said). `--value N` keeps only the constants equal to N (without it the nearest 12 per reference, the rest counted). `--to M` fills in `patched`, or says why M does not fit: a one-byte constant the CPU widens with its sign holds -128..127 |
 | SIGNATURE | for the first 12 constants, the unique AOB pattern from the instruction's first byte (`patch.sig`), so the entry survives the next version |
 
 Never silent: ARM code is not read (pointers only, said); without capstone references are still

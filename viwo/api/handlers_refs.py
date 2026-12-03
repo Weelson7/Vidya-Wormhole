@@ -32,8 +32,10 @@ def references(app: App, d: dict) -> dict:
     except ViwoError as exc:  # the answer still comes: only its report is not kept
         folder, unsaved = None, [f"the results are not saved in {app.workspace}: {exc.message}"]
 
-    def run() -> dict:
-        report = refs.find(file, what, ask, None, folder)
+    name = str(d.get("gameFile") or (d.get("file") if file != target else "") or "")
+
+    def run() -> dict:  # entries name the file's path in the searched folder (the game)
+        report = refs.find(file, what, ask, None, folder, name)
         return {"success": True, **report, "warnings": unsaved + report["warnings"]}
 
     return safe(run)

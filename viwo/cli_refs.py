@@ -17,6 +17,7 @@ def refs_command(command) -> None:
     rf.add_argument("--to", help="what the constant should become: fills in `patched`")
     rf.add_argument("--window", type=int, default=40, help="instructions read each side")
     rf.add_argument("--workspace", type=Path, help="where .search/ lands")
+    rf.add_argument("--game", type=Path, help="the game folder: entries name the file's path in it")
 
 
 def number(given, name: str) -> int | None:
@@ -37,9 +38,22 @@ def refs(rt, args, printer) -> Envelope:
     if not args.file.is_file():
         raise ViwoError("not_found", f"no file at {args.file}", hint="one exe, dll or so")
     folder = results_folder(args.file, args.workspace)
-    report = core.find(args.file, what, ask, printer, folder)
+    name, said = _named(args)
+    report = core.find(args.file, what, ask, printer, folder, name)
     unsaved = [] if folder else ["the results were not saved: give --workspace <folder>"]
-    return Envelope.success(report, report["warnings"] + unsaved)
+    return Envelope.success(report, report["warnings"] + unsaved + said)
+
+
+def _named(args) -> tuple[str, list[str]]:
+    """The file's path in the game, which the patch entries name (doc 18.8)."""
+    if args.game is None:
+        said = f"the entries name {args.file.name}: give --game GAME to name its path in the game"
+        return "", [said]
+    try:
+        return args.file.resolve().relative_to(args.game.resolve()).as_posix(), []
+    except ValueError:
+        why = f"{args.file} is not inside the game folder {args.game}"
+        raise ViwoError("invalid_request", why) from None
 
 
 def text(d: dict) -> str:

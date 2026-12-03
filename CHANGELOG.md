@@ -4,7 +4,20 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
-## 1.46.11 (2026-12-03)
+## 1.46.12 (2026-12-03)
+The eleventh feature proof: content search and refs (`sqc/proof/features/08-search-refs.md`,
+run on 1.46.9). Every query kind found exactly what an independent search finds (a 600 MB file
+in seconds at 39 MiB), and every reference `viwo refs` claimed in compiled x64/x86 programs and
+Chocolate Doom was real by capstone; a `--value/--to` entry changed what the built program
+printed. What it found is fixed:
+- **A refs patch entry named only the executable's file name**, which `viwo patch` cannot find
+  in a game whose exe is not at the root (Unreal's `Binaries\Win64` and many others): it names
+  the path in the game (from SEARCH; `viwo refs --game GAME` in the CLI, said when not given).
+- **A search hit inside a container said so only in the JSON**: the CLI prints it and the game
+  file a workspace hit came from; the GUI's COPY PATCH toast says it.
+- **Text output redirected to a file ended in `UnicodeEncodeError`** on a name the console's
+  code page lacks: output to a file or a pipe is UTF-8.
+
 The tenth feature proof: mod packages (`sqc/proof/features/15-mods.md`, run on 1.46.8). Packs
 held exactly the changed files, every check state appeared, and a Chocolate Doom copy with two
 mods applied ran with both changes on screen. What it found is fixed:
