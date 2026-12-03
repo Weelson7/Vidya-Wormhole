@@ -48,6 +48,7 @@ class ReportTests(unittest.TestCase):
 
     def test_a_file_with_no_way_back_is_one_way_with_its_reason(self) -> None:
         added = {"path": "txt/list.txt", "kind": "export", "origin": "export:tool:list.txt"}
+        (self.ws / "txt" / "list.txt").write_text("x")  # counted: it is in the workspace
         with open(self.ws / ws.PROVENANCE_FILE, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(added) + "\n")
         group = report.build(self.rt, self.ws)["editable"]["txt"]

@@ -1,6 +1,5 @@
 """`viwo replay`, `viwo unpack`, the tool commands, `viwo install` and plugin add-on commands."""
 
-import json
 import shutil
 import sys
 import tempfile
@@ -9,16 +8,8 @@ from contextlib import nullcontext
 from pathlib import Path
 
 from viwo.contracts.errors import Envelope, ViwoError
-from viwo.contracts.pipeline import (
-    CarveMode,
-    ExtractionMode,
-    ExtractionRequest,
-    MixedPolicy,
-    OnExisting,
-)
 from viwo.core.context import core_context, for_owner
 from viwo.core.pipeline.unpack import unpack_all
-from viwo.core.records import SECRET
 from viwo.core.wiring.registry import cli_commands
 
 from . import cli_args
@@ -33,39 +24,6 @@ from .cli_report import report
 from .cli_search import search
 
 LONG = (runtime, patch, mod, isolate, search, changes, refs)
-
-
-def replay_request(
-    record_path: Path, workspace: Path, on_existing: OnExisting, secrets: dict[str, dict[str, str]]
-) -> ExtractionRequest:
-    """Rebuild the request stored in a run record; secrets must be supplied again."""
-    try:
-        stored = json.loads(record_path.read_text(encoding="utf-8"))["request"]
-    except (OSError, ValueError, KeyError) as exc:
-        raise ViwoError("invalid_request", f"not a ViWo run record: {record_path} ({exc})")
-    options = {o: dict(v) for o, v in stored.get("options", {}).items()}
-    for owner, values in options.items():
-        for key, value in values.items():
-            if value == SECRET:
-                if key not in secrets.get(owner, {}):
-                    raise ViwoError(
-                        "needs_key",
-                        f"secret option {owner}.{key} is not stored",
-                        hint=f"pass --option {owner}.{key}=VALUE",
-                    )
-                values[key] = secrets[owner][key]
-    exts = stored.get("selected_exts")
-    return ExtractionRequest(
-        stored["game_path"],
-        str(workspace),
-        frozenset(exts) if exts is not None else None,
-        ExtractionMode(stored["mode"]),
-        tuple(stored.get("plugins", ())),
-        MixedPolicy(stored.get("mixed_policy", "selected")),
-        plugin_options=options,
-        on_existing=on_existing,
-        carve=CarveMode(stored.get("carve", "unknown")),
-    )
 
 
 def context_factory(rt, root: Path, work: Path, options: dict, sink):

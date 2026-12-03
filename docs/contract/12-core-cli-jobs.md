@@ -40,10 +40,17 @@ kinds     extract survey repack patch mod preflight install capture dump trace h
   `replay` and every command that is a job kind (doc 9.5 lists them) run as a job there too.
 - **Hooks:** the job runner is the one lifecycle point: the `[hooks]` of the ini (doc 9.5) run
   before and after every job of either client, told its kind, workspace, game and state.
-- **Run record:** a finished extraction writes the request (secrets as `<secret>`), the effective
-  ini, the slot bindings, each tool's version and the result to
-  `.extraction_metadata/runs/<job id>.json` (`viwo/core/records.py`). `viwo replay RECORD` re-runs
-  it; with the same tools it gives the same workspace.
+- **Run record:** a finished extraction writes the request (secrets as `<secret>`; `core.*`
+  options as given), the effective ini (`context.ini_effective`: each value, secrets as
+  `<secret>`; `ini_values`: where each came from), the slot bindings, each tool's version (its
+  pin, the version its check read, a Python package's own; a tool whose version is not known
+  gets its size and time) and the result to `.extraction_metadata/runs/<job id>.json`
+  (`viwo/core/records.py`). `viwo replay RECORD` re-runs it (`viwo/cli_replay.py`); with the
+  same tools it gives the same workspace. Secrets are given again with `--option`; any other
+  option given goes over the stored one, and that is said (by name, never the value). Where
+  the result is not the record's (its counts, its plugins, the ini's values by name), each
+  difference is a warning. A damaged record is `invalid_request`, never `internal`. Replay has
+  no GUI control.
 - **Concurrency:** one lock per workspace (doc 4.3). Writing jobs (extract, merge, cleanup apply
   and undo, repack, patch, mod, capture, analyze) hold it for their run, in the CLI as in the
   server (`cli_lock.py` `held`, `api/app.py` `locked_job`): the lock of the workspace they change,

@@ -4,6 +4,27 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.46.8 (2026-12-03)
+The seventh feature proof: run records, `viwo replay` and the workspace report
+(`sqc/proof/features/06-replay-report.md`, run on 1.46.5). Secrets stayed out of every file and
+log, and replay rebuilt byte-identical workspaces (Freedoom's 4,100 files included). What it
+found is fixed:
+- **The report described files that were no longer there**: after a cancelled or failed
+  replace (0 files left, "4,100 in the workspace"), after cleanup or the trash (`.trash/` as a
+  file type). It counts what is in the workspace now, each file once ("can go back" counted
+  places in the game, worded as files), and says how many of the run's files are gone.
+- **Replay never said when its result differed from the record** (a plugin now off, a changed
+  game, another ini): each difference is a warning. Options given on replay go over the
+  stored ones and are said (they were dropped); `core.*` options were stored as `<secret>`
+  and replay then refused them: kept as given.
+- **The record lacked what doc 12.3 promises**: the effective ini's values (now
+  `context.ini_effective`) and tool versions (Python packages' own; a tool given by a
+  `[tools]` line keeps its size and time).
+- A damaged record is `invalid_request` with what to do (it was `internal`); a damaged record
+  is named in the report; two reports in one second no longer share a file; a stop is listed
+  once; the GUI answers `not_found` for a folder with no record, as the CLI does; a replace
+  that cannot remove a file another program holds says `busy` and what to do.
+
 ## 1.46.7 (2026-12-03)
 The sixth feature proof: the engine plugins, second half (Ren'Py, Unity, Unreal, RPG Maker,
 Source, Cyberpunk, Total War, Bannerlord, Overwatch, Wolf RPG, XNA, GameMaker, TyranoScript,

@@ -21,6 +21,21 @@ from .roundtrip_plan import _slot_of
 from .workspace import read_json, write_atomic
 
 REPORTS = ".reports"
+
+
+def _claim(folder: Path, stamp: str) -> Path:
+    """A report's own file: two in the same second get two names, never one over the other."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for n in range(1, 1000):
+        out = folder / f"report-{stamp}{'' if n == 1 else f'-{n}'}.md"
+        try:
+            with open(out, "x", encoding="utf-8"):
+                return out
+        except FileExistsError:
+            continue
+    raise ViwoError("failed", f"no free report name in {folder}")
+
+
 BACK = ("member", "loose", "exported")
 
 
@@ -28,7 +43,8 @@ def newest_run(workspace: Path) -> dict:
     """The newest extraction's run record (the report's subject)."""
     runs = []
     for path in (workspace / ws.RUNS_DIR).glob("*.json"):
-        data = read_json(path, {})  # an unreadable record is no run
+        data = read_json(path, {})  # an unreadable record is no run (`damaged` names it)
+        data = data if isinstance(data, dict) else {}
         if isinstance(data.get("request"), dict) and data["request"].get("game_path"):
             runs.append((str(data.get("finished", "")), path.name, data))
     if not runs:
@@ -87,18 +103,49 @@ class Ways:
         return True, f"encoded back by {slot}, its source then {how}"
 
 
-def _editable(rt, workspace: Path, game: Path) -> dict:
-    """Per file type: how many files go back and how many are one way, with the reasons."""
-    ways, groups = Ways(rt, workspace, game), {}
+def damaged(workspace: Path) -> list[str]:
+    """Run records that cannot be read: said, never skipped in silence."""
+    bad = []
+    for path in sorted((workspace / ws.RUNS_DIR).glob("*.json")):
+        try:
+            json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            bad.append(path.name)
+    return bad
+
+
+def _present(workspace: Path):
+    """present(path): the file is in the workspace now (not trashed, cleaned up or gone)."""
+    seen: dict[str, bool] = {}
+
+    def present(path: str) -> bool:
+        if path not in seen:
+            rel = ws.relative(path)
+            ok = rel is not None and not ws.is_reserved(rel.parts[0])
+            seen[path] = ok and workspace.joinpath(*rel.parts).is_file()
+        return seen[path]
+
+    return present, seen
+
+
+def _editable(rt, workspace: Path, game: Path) -> tuple[dict, int]:
+    """Per file type: how many files in the workspace now go back and how many are one way,
+    with the reasons; and how many of the run's files are no longer there. A file is counted
+    once, back when any of its places in the game takes it."""
+    ways, groups, best = Ways(rt, workspace, game), {}, {}
+    present, seen = _present(workspace)
     for entry in entries(workspace):
-        ok, how = ways.of(entry)
-        group = groups.setdefault(entry["path"].split("/", 1)[0], {"back": 0, "oneWay": 0})
+        path = entry["path"]
+        if present(path) and not best.get(path, (False,))[0]:
+            best[path] = ways.of(entry)
+    for path, (ok, how) in best.items():
+        group = groups.setdefault(path.split("/", 1)[0], {"back": 0, "oneWay": 0})
         group["back" if ok else "oneWay"] += 1
         group.setdefault("how" if ok else "why", Counter())[how] += 1
     for group in groups.values():
         for key in ("how", "why"):
             group[key] = dict(group.get(key, Counter()).most_common())
-    return dict(sorted(groups.items()))
+    return dict(sorted(groups.items())), sum(not there for there in seen.values())
 
 
 def _targets(rt, game: Path) -> list[dict]:
@@ -118,7 +165,7 @@ def _walls(rt, result: dict) -> list[str]:
     """What stopped: every warning of the run, each plugin's error, each slot with no tool."""
     walls = list(result.get("checks", {}).get("warnings", []))
     for run in result.get("plugins", []):
-        if run.get("error"):
+        if run.get("error") and not any(run["error"] in wall for wall in walls):  # said once
             walls.append(f"plugin {run['id']}: {run['error']}")
         plugin = rt.plugins.get(run["id"])
         for slot in plugin.slot_definitions() if plugin is not None else ():
@@ -133,6 +180,11 @@ def build(rt, workspace: Path) -> dict:
     """The report as data (the CLI's --json, the API)."""
     record = newest_run(workspace)
     result, game = record.get("result", {}), Path(record["request"]["game_path"])
+    editable, gone = _editable(rt, workspace, game)
+    there = sum(g["back"] + g["oneWay"] for g in editable.values())
+    walls = [f"run record {name} cannot be read: not used" for name in damaged(workspace)]
+    if gone:
+        walls.append(GONE.format(gone=gone))
     plugins = [
         {"id": p["id"], "confidence": p.get("detection", {}).get("confidence", 0)}
         for p in result.get("plugins", [])
@@ -147,13 +199,21 @@ def build(rt, workspace: Path) -> dict:
         "found": {
             "archives": [result.get("archivesExtracted", 0), result.get("archivesFound", 0)],
             "files": result.get("copiedFiles", 0),
+            "there": there,
+            "gone": gone,
             "byType": result.get("copiedByExt", {}),
             "byTool": result.get("byBackend", {}),
         },
-        "editable": _editable(rt, workspace, game),
+        "editable": editable,
         "targets": _targets(rt, game),
-        "walls": _walls(rt, result),
+        "walls": walls + _walls(rt, result),
     }
+
+
+GONE = (
+    "{gone:,} file(s) of the run are no longer in the workspace (trashed, cleaned up, moved, or "
+    "a later run into it was cancelled or failed): the counts above are what is there now"
+)
 
 
 def write(rt, workspace: Path) -> dict:
@@ -161,8 +221,7 @@ def write(rt, workspace: Path) -> dict:
     from .report_text import text
 
     report = build(rt, workspace)
-    out = workspace / REPORTS / f"report-{time.strftime('%Y%m%d-%H%M%S')}.md"
-    out.parent.mkdir(parents=True, exist_ok=True)
+    out = _claim(workspace / REPORTS, time.strftime("%Y%m%d-%H%M%S"))
     write_atomic(out, text(report))
     write_atomic(out.with_suffix(".json"), json.dumps(report, indent=2))
     return {**report, "report": str(out)}

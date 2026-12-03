@@ -107,7 +107,16 @@ def _replace_groups(folder: Path) -> Path:
     for entry in folder.iterdir():
         if ws.is_reserved(entry.name):
             continue
-        shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
+        try:
+            shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
+        except OSError as exc:  # a file another program holds open: said, with what to do
+            where = getattr(exc, "filename", None) or entry
+            raise ViwoError(
+                "busy",
+                f"{where} cannot be removed ({exc.strerror or exc}): the workspace is partly "
+                "cleared",
+                hint="close the program that holds it, then run again with --on-existing replace",
+            ) from exc
     return claim(folder)
 
 

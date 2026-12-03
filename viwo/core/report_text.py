@@ -15,9 +15,11 @@ def _found(report: dict) -> list[str]:
     done, seen = found["archives"]
     types = ", ".join(f"{ext} {n:,}" for ext, n in sorted(found["byType"].items()))
     tools = ", ".join(f"{tool} x{n}" for tool, n in sorted(found["byTool"].items()))
+    now = found.get("there", found["files"])
     lines = [
         "## What came out",
-        f"- {found['files']:,} file(s) in the workspace; {done} of {seen} archive(s) unpacked.",
+        f"- {found['files']:,} file(s) came out of the run, {now:,} of them in the workspace "
+        f"now; {done} of {seen} archive(s) unpacked.",
     ]
     lines += [f"- By type: {types}."] if types else []
     return lines + ([f"- Unpacked by: {tools}."] if tools else [])
@@ -29,8 +31,8 @@ def _editable(report: dict) -> list[str]:
     one_way = sum(g["oneWay"] for g in groups.values())
     lines = [
         "## What you can change",
-        f"- {back:,} file(s) can go back into the game (edit them, then PATCHED COPY or "
-        f"`viwo repack`); {one_way:,} are one way.",
+        f"- Of the files in the workspace now, {back:,} can go back into the game (edit them, "
+        f"then PATCHED COPY or `viwo repack`); {one_way:,} are one way.",
     ]
     for name, group in groups.items():
         lines.append(f"- `{name}/`: {group['back']:,} back, {group['oneWay']:,} one way")

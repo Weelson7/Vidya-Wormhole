@@ -230,11 +230,16 @@ whose container has a bound packer, or a decoded view whose slot encodes and who
 back (doc 18). It is **one way** otherwise, with the reason: an export, a decoder that only
 reads (its `one_way` text), a container with no packer or whose packer has no tool. When the
 game folder is gone, nothing can go back (the patched copy is made from it) and that is said.
+The counts are of what is in the workspace now, each file once: a file the run wrote that is
+trashed, cleaned up, moved or gone (a later run into the workspace cancelled or failed) is not
+counted, and how many are gone is said among what stopped; a run record that cannot be read is
+named there too, never skipped in silence.
 
 Surfaces: `viwo report WORKSPACE [--no-save]` (doc 12.4), `POST /api/report {}` on the active
 workspace (answers the data, the text and where it was saved), WORKSPACE > REPORT. The text is
 Markdown, saved as `<workspace>/.reports/report-<stamp>.md` with its data beside it
-(`.json`); `--no-save` prints only.
+(`.json`; a second report in the same second is `report-<stamp>-2.md`); `--no-save` prints
+only. A folder with no run record answers `not_found` in the GUI as in the CLI.
 
 ## 6.9 What changed
 

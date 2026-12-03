@@ -22,11 +22,11 @@ from viwo.cli_extra import (
     TOOLS,
     add_plugin_commands,
     event_printer,
-    replay_request,
     run_plugin_command,
     unpack_one,
     workspace_command,
 )
+from viwo.cli_replay import differences, replay_request
 from viwo.contracts.errors import Envelope, ViwoError
 from viwo.contracts.pipeline import OnExisting
 from viwo.core.jobs import JobRunner
@@ -123,15 +123,19 @@ def _run(args, rt=None) -> Envelope:
             choice = (args.slot or "", args.backend or "")
             return Envelope.success(unpack_forced(rt, args.archive, args.out, opts, sink, choice))
         return Envelope.success(unpack_one(rt, args.archive, args.out, opts, sink))
+    record, said = None, []
     if args.command == "replay":
-        request = replay_request(
-            args.record, args.workspace, OnExisting(args.on_existing), cli_args.options(args.option)
+        given = cli_args.options(args.option)
+        request, record, said = replay_request(
+            args.record, args.workspace, OnExisting(args.on_existing), given
         )
     else:
         request = cli_args.request(args)
     where = {"workspace": request.workspace, "game": request.game_path}
     result = _as_job(rt, args, "extract", lambda j, s, c: extract(rt, request, j, s, c), where)
-    return Envelope.success(result.to_legacy_dict(), list(result.warnings))
+    data = result.to_legacy_dict()
+    differ = differences(rt, record, data) if record is not None else []
+    return Envelope.success(data, said + differ + list(result.warnings))
 
 
 JOB_COMMANDS = {"sanitize": "cleanup"} | dict.fromkeys(  # a command -> its job kind (doc 12.3)

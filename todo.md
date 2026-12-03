@@ -308,6 +308,8 @@ an option, or turn it into a warning.
 - [ ] 05: not proven: Unreal IoStore on a real `.utoc` and asset export (a real UE game);
   Cyberpunk Kraken members and CR2W (the game's Oodle); Total War DB tables, rigid models,
   PFH5; real Wolf RPG, GameMaker, TyranoScript and XNA LZX data; a game loading a change.
+- [ ] 06: a replace that cannot remove a held file still leaves the workspace partly cleared
+  (now said as `busy`); checking every file before removing any would avoid it.
 - [ ] 03: a duplicate whose name differs only in case is recorded in provenance as
   `png/tex.png` while the file on disk is `Tex.png`.
 - [ ] 03: not proven: a child tool killed by a cancel mid-archive (needs a fixture that keeps

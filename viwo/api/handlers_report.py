@@ -14,4 +14,5 @@ def workspace_report(app: App, d: dict) -> dict:
         data = report.write(app.rt, app.workspace)
         return {"success": True, **data, "text": text(data)}
 
+    report.newest_run(app.workspace)  # no record: said as that, as the CLI says it
     return app.locked(run)  # the file goes into the workspace: busy while a job writes there
