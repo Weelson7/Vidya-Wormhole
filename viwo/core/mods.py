@@ -52,6 +52,14 @@ def pack(game: Path, copy: Path, out: Path, name: str = "", needs: dict | None =
         raise ViwoError("invalid_request", f"{copy} is not a ViWo patched copy")
     if out.resolve().is_relative_to(game.resolve()):
         raise ViwoError("refused", f"the mod ({out}) is inside the game folder")
+    if out.resolve().is_relative_to(copy.resolve()):  # the next pack would carry it
+        raise ViwoError("refused", f"the mod ({out}) is inside the patched copy it packs")
+    if out.is_dir():
+        raise ViwoError("invalid_request", f"{out} is a folder: the mod is a .zip file")
+    warnings = [f"{out} was there and is replaced"] if out.exists() else []
+    gone = [p for p in ws.files(game) if not (copy / p.relative_to(game)).exists()]
+    if gone:  # a mod adds and changes files, it removes none: said
+        warnings.append(f"{len(gone)} game file(s) are not in the copy, and a mod removes none")
     files = changes(game, copy)
     if not files:
         raise ViwoError("failed", "the patched copy does not differ from the game")
@@ -74,15 +82,19 @@ def pack(game: Path, copy: Path, out: Path, name: str = "", needs: dict | None =
             archive.write(copy / item["path"], f"files/{item['path']}")
         for patch_set in sets:
             archive.write(patch_set, f"patches/{patch_set.name}")
-    return {"mod": str(out), "files": len(files), "manifest": manifest}
+    return {"mod": str(out), "files": len(files), "manifest": manifest, "warnings": warnings}
 
 
 def read_manifest(mod: Path) -> dict:
+    """The manifest, every field checked (core/mods_manifest.py)."""
+    from .mods_manifest import checked
+
     try:
         with zipfile.ZipFile(mod) as archive:
-            return json.loads(archive.read(MANIFEST))
+            data = json.loads(archive.read(MANIFEST))
     except (OSError, KeyError, ValueError, zipfile.BadZipFile) as exc:
         raise ViwoError("invalid_request", f"{mod} is not a ViWo mod: {exc}") from exc
+    return checked(mod, data)
 
 
 def _patched_files(mod: Path, manifest: dict) -> dict[str, list[dict]]:
@@ -99,6 +111,8 @@ def check(game: Path, mod: Path) -> dict:
     """Per file: fits (the original is there), new (an added file), installed (the new bytes
     are there), adapts (another version, but the mod's AOB patches resolve in it: the update
     check), differs (another version the mod cannot follow)."""
+    if not game.is_dir():
+        raise ViwoError("not_found", f"game folder not found: {game}")
     manifest, rows = read_manifest(mod), []
     patched = _patched_files(mod, manifest)
     for item in manifest["files"]:
@@ -176,10 +190,10 @@ def conflicts(mods: list[Path]) -> list[str]:
     return found
 
 
-def apply(rt, game: Path, mods: list[Path], copy: Path, sink=None) -> dict:
+def apply(rt, game: Path, mods: list[Path], copy: Path, sink=None, cancel=None) -> dict:
     """Mods in load order into one patched copy (made from the game first when `copy` is not
     one). Conflicts between them, and a mod that does not fit this version, are refused before
     anything is written; a later mod is laid over an earlier one's bytes (core/mods_apply.py)."""
     from .mods_apply import apply_all
 
-    return apply_all(rt, game, mods, copy, sink)
+    return apply_all(rt, game, mods, copy, (sink, cancel))

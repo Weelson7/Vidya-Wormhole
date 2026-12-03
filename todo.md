@@ -321,6 +321,10 @@ an option, or turn it into a warning.
   large carve waits for the scan (5 s on 600 MiB); two `viwo unpack` into one new `--out` at
   once both write; a killed `viwo unpack` leaves its temp folder; a damaged tar still gives
   nothing; tool messages and small wording (`0 embedded file(s)` before `Carved 3`).
+- [ ] 15: `requires`/`after` have no GUI control (the API ignores them); the GUI's APPLY hides each
+  file's state, CHECK takes only the first of several zips, its refusal box shows the game
+  folder's next step; a later mod laid over an earlier one reads `adapts`, not `over`; no
+  progress while mods are written; a file edited with size and time kept is not packed.
 - [ ] 03: a duplicate whose name differs only in case is recorded in provenance as
   `png/tex.png` while the file on disk is `Tex.png`.
 - [ ] 03: not proven: a child tool killed by a cancel mid-archive (needs a fixture that keeps

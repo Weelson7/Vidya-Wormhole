@@ -7,6 +7,7 @@ so the bytes both mods write end as the later one's and every other change of th
 stays; a mod with no patches for that file replaces the file. So a run either applies every mod
 or names, before it writes, the one that does not fit."""
 
+import shutil
 import zipfile
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from viwo.contracts.errors import ViwoError
 
 from . import mods as m
 from . import patchsets
+from .mods_manifest import verify_members
 from .roundtrip import MARKER, prepare_copy
 
 Located = dict[str, list[tuple[dict, dict]]]  # file -> (patch, where it sits in the start folder)
@@ -35,6 +37,7 @@ def preflight(base: Path, mods: list[Path]) -> dict[Path, Located]:
                 f"{report['name']} was made for another version: " + ", ".join(bad[:5]),
                 hint="nothing was written",
             )
+        verify_members(mod, m.read_manifest(mod))  # every file there, its bytes as named
         patched = m._patched_files(mod, m.read_manifest(mod))
         plans[mod] = {
             path: [(p, patchsets.locate(base, p)) for p in patches]
@@ -59,10 +62,21 @@ def _patch(copy: Path, path: str, pairs: list[tuple[dict, dict]]) -> None:
             raise ViwoError("failed", f"{path}: the written bytes did not read back")
 
 
-def _apply_one(mod: Path, copy: Path, located: Located) -> dict:
-    report = m.check(copy, mod)
+ADAPTED = (
+    "{path}: only the mod's AOB patches are applied to this version; any other change it made "
+    "to the file is not"
+)
+
+
+def _apply_one(mod: Path, copy: Path, located: Located, cancel=None) -> dict:
+    report, warnings = m.check(copy, mod), []
     with zipfile.ZipFile(mod) as archive:
         for row in report["files"]:
+            if cancel is not None and cancel.cancelled:
+                why = f"cancelled while {report['name']} was written: the copy holds part of it"
+                raise ViwoError(
+                    "cancelled", why, hint="apply the mods again: what is there reads installed"
+                )
             target = ws.member_path(copy, row["path"])
             if target is None:
                 raise ViwoError("refused", f"unsafe path in the mod: {row['path']}")
@@ -71,14 +85,23 @@ def _apply_one(mod: Path, copy: Path, located: Located) -> dict:
                 row["state"] = "over"
             if row["state"] in ("adapts", "over") and pairs:
                 _patch(copy, row["path"], pairs)
+                warnings += [ADAPTED.format(path=row["path"])] if row["state"] == "adapts" else []
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(archive.read(f"files/{row['path']}"))
-    report["fits"] = True
+            with archive.open(f"files/{row['path']}") as src, open(target, "wb") as out:
+                shutil.copyfileobj(src, out, 1 << 20)  # in pieces: never whole in memory
+        for name in m.read_manifest(mod).get("patches", []):  # a mod packed from this copy
+            kept = copy / MARKER / name  # carries them again, so it adapts too
+            kept.write_bytes(archive.read(f"patches/{name}")) if not kept.exists() else None
+    report["fits"], report["warnings"] = True, warnings
     return report
 
 
 def apply_all(rt, game: Path, mods: list[Path], copy: Path, sink=None) -> dict:
+    """`sink` may be (sink, cancel): the copy and the writes then stop on a cancel."""
+    sink, cancel = sink if isinstance(sink, tuple) else (sink, None)
+    if not game.is_dir():
+        raise ViwoError("not_found", f"game folder not found: {game}")
     mods = m.order(list(mods))
     if clash := m.conflicts(mods):
         raise ViwoError(
@@ -86,11 +109,15 @@ def apply_all(rt, game: Path, mods: list[Path], copy: Path, sink=None) -> dict:
             "mods conflict: " + "; ".join(clash[:5]),
             hint="declare `after` in the mod that should win",
         )
-    start = copy if (copy / MARKER).is_dir() else game  # an existing patched copy is stacked on
+    start = patchsets.checked_on(game, copy)  # a whole patched copy is stacked on
     plans = preflight(start, mods)
-    left = prepare_copy(rt, game, copy, sink, "mod", reuse=True)
-    reports = [_apply_one(mod, copy, plans[mod]) for mod in mods]
+    said = (
+        [f"checked against the existing patched copy {copy}, not the game"] if start == copy else []
+    )
+    left = prepare_copy(rt, game, copy, (sink, cancel), "mod", reuse=True)
+    reports = [_apply_one(mod, copy, plans[mod], cancel) for mod in mods]
     return {
+        "warnings": said + [w for r in reports for w in r["warnings"]],
         "copy": str(copy),
         "order": [r["name"] for r in reports],
         "mods": reports,

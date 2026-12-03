@@ -4,7 +4,23 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
-## 1.46.10 (2026-12-03)
+## 1.46.11 (2026-12-03)
+The tenth feature proof: mod packages (`sqc/proof/features/15-mods.md`, run on 1.46.8). Packs
+held exactly the changed files, every check state appeared, and a Chocolate Doom copy with two
+mods applied ran with both changes on screen. What it found is fixed:
+- **A mod's hashes were never checked**: a zip whose files are not the ones its manifest names
+  was applied as `fits`. Every file is checked against its hash before anything is written.
+- **A file listed but missing from the zip left a half-applied copy** and an internal error:
+  refused before the copy is made.
+- **A 1 MB zip holding a 1 GiB member took 2 GiB of memory**: members are copied in pieces.
+- **The GUI's CANCEL JOB did not stop a mod apply**: it does; a copy cut short is never taken
+  as whole by the next apply.
+- An `adapts` apply says that only the mod's AOB patches are applied; the copy keeps the mods'
+  patch sets, so a mod packed from it adapts too; a mod never writes ViWo's own folders; a
+  malformed manifest is refused by what is wrong; a missing game folder is `not_found`; pack
+  refuses a folder or a zip inside the copy as its output and says what it replaces and what
+  the copy lacks; the existing copy as the starting folder is said; `viwo mod` prints text.
+
 The ninth feature proof: unpacking, carving and decoding
 (`sqc/proof/features/07-unpack-carve-decode.md`, run on 1.46.7). Every core format came out
 byte-right, the carver found 14 kinds byte-identical with no false positive in 300 MiB of random

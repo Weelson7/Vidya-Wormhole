@@ -57,6 +57,8 @@ def _after_update(rt, args, printer) -> dict:
 def mod(rt, args, printer) -> Envelope:
     from viwo.core import mods
 
+    if not args.game.is_dir():
+        raise ViwoError("not_found", f"game folder not found: {args.game}")
     if args.action == "check":
         return Envelope.success({"mods": [mods.check(args.game, m) for m in args.mod]})
     if args.copy is None:
@@ -109,3 +111,18 @@ def _found_again(data: dict) -> list[str]:
 
 def _warned(data: dict) -> list[str]:
     return [f"Warning : {w}" for w in data.get("warnings", [])]
+
+
+def mod_text(data: dict) -> str:
+    """`viwo mod` for a person: each mod's files and their state, the copy, what was said."""
+    if "manifest" in data:  # pack
+        head = [f"Packed  : {data['files']} file(s) -> {data['mod']}"]
+        return "\n".join(head + _warned(data))
+    lines = [f"Copy    : {data['copy']}"] if "copy" in data else []
+    for one in data["mods"]:
+        verdict = "fits" if one["fits"] else "does NOT fit"
+        lines.append(f"Mod     : {one['name'] or one.get('mod', '')}: {verdict}")
+        lines += [f"          {row['state']:<9} {row['path']}" for row in one["files"]]
+    if "applied" in data:
+        lines.append(f"Result  : {data['applied']} file(s) applied, in the order {data['order']}")
+    return "\n".join(lines + _warned(data))

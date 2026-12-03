@@ -251,6 +251,7 @@ def main(argv: list[str] | None = None) -> int:
 
 OWN_TEXT = {"report": cli_report.text, "changes": cli_changes.text, "refs": cli_refs.text}
 OWN_TEXT["patch"] = cli_patch.text
+OWN_TEXT["mod"] = cli_patch.mod_text
 
 
 def _formatter(args):

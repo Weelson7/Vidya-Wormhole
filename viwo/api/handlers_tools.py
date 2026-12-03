@@ -189,7 +189,7 @@ def mod_package(app: App, d: dict) -> dict:
     def run(sink, cancel) -> dict:
         if action == "pack":
             return {"success": True, **mods.pack(game, copy, mod, str(d.get("name", "")))}
-        return {"success": True, **mods.apply(app.rt, game, mod_list, copy, sink)}
+        return {"success": True, **mods.apply(app.rt, game, mod_list, copy, sink, cancel)}
 
     refused = safe(lambda: guarded(game, copy, "patched copy")) if action == "apply" else None
     if isinstance(refused, dict):

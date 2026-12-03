@@ -222,7 +222,17 @@ viwo-mod.json { schema: 1, name, game, made, viwo, requires[], after[], patches[
                 added file), sha256 } }
 ```
 
-- `viwo mod pack GAME OUT.zip --copy COPY [--name N] [--requires A,B] [--after A,B]`.
+- Every manifest is checked when read (`core/mods_manifest.py`): schema 1, a text name,
+  `requires`/`after`/`patches` lists of names, each file with a path and sha256 hashes; a path
+  that leads out or into ViWo's own folders (`.viwo-patched/`, `.extraction_metadata/`) is
+  refused. Before anything is written every listed file must be in the zip with the bytes its
+  hash names, and every named patch set there; members are copied in pieces, never whole in
+  memory. A missing game folder is `not_found`.
+- `viwo mod pack GAME OUT.zip --copy COPY [--name N] [--requires A,B] [--after A,B]`: a folder
+  as OUT, or a zip inside the copy (the next pack would carry it), is refused; a zip that was
+  there is replaced and said; game files the copy lacks are said (a mod adds and changes files,
+  it removes none). A file edited with its size and time kept is not seen (size and time are
+  compared first).
 - `viwo mod check GAME MOD.zip`: per file `fits` (the original matches), `new`, `installed`,
   `adapts` (another game version, but the mod's AOB patches resolve: the update check) or
   `differs`; the mod fits when no file differs.
@@ -234,7 +244,10 @@ viwo-mod.json { schema: 1, name, game, made, viwo, requires[], after[], patches[
   was written`), so no half-applied copy is left. A later mod writing a file an earlier mod of
   the same run already changed is laid over it (state `over`): its AOB patches at the offsets
   found in the starting folder, so the bytes both write end as the later one's and the earlier
-  one's other changes stay; with no patches for that file it replaces the file.
+  one's other changes stay; with no patches for that file it replaces the file. An `adapts` file
+  gets the mod's AOB patches only, and that is said. The starting folder is the copy when it
+  is a whole patched copy (said), else the game. The copy keeps the mods' AOB patch sets, so a
+  mod packed from it adapts too. A cancel stops the copy and the writes between two files.
 - API: job kind `mod` through `POST /api/jobs` (`{action, gamePath, mod | mods, copy, name}`).
 
 The in-game half of a mod framework (loader, hook API, overlay, crash handler) is what the pinned
