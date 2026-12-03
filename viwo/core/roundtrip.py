@@ -21,7 +21,7 @@ from viwo.contracts.types import CancelToken
 from .context import core_context, owned
 from .pipeline.collect import sha256
 from .pipeline.failover import run_with_failover
-from .pipeline.guard import PATCHED, change_warning, guarded, snapshot
+from .pipeline.guard import PATCHED, change_warning, guarded, refuse_writes_inside, snapshot
 from .pipeline.identify import identify
 from .pipeline.ticker import Ticker
 from .records import masked_options, record_context
@@ -66,7 +66,10 @@ def _reminders(rt, items: list[PlanItem], game: Path | None = None) -> list[str]
     return [note] if sensitive else []
 
 
-def _copy_tree(game: Path, target: Path, say) -> list[str]:
+COPYING = "copying"  # in the marker while the copy is made: an unfinished copy is never reused
+
+
+def _copy_tree(game: Path, target: Path, say, cancel=None) -> list[str]:
     """Every file of the game as a real file (a file link is followed, never recreated, so
     nothing in the copy leads back into the game; a linked folder or junction is not entered:
     it may lead anywhere, or back to an ancestor); returns what was not copied and why."""
@@ -74,6 +77,8 @@ def _copy_tree(game: Path, target: Path, say) -> list[str]:
     skipped: list[str] = []
 
     def copy(src, dst):
+        if cancel is not None and cancel.cancelled:  # between two files: the copy stops here
+            raise ViwoError("cancelled", "cancelled while copying the game; the copy is unfinished")
         try:
             shutil.copy2(src, dst)
         except OSError as exc:  # an antivirus hold, a lock, a dangling link
@@ -98,26 +103,45 @@ def not_copied(left: list[str]) -> str:
     return f"{len(left)} item(s) not copied: {', '.join(left[:5])}"
 
 
-def prepare_copy(rt, game: Path, target: Path, sink=None, stage="copy", reuse=False) -> list[str]:
+def _apart(workspace: Path, target: Path) -> None:
+    """The copy never holds the workspace it is built from, nor lies in it: building it clears
+    the folder first, and the user's edits would go with it."""
+    refuse_writes_inside(workspace, **{"patched copy": target})
+
+
+def _copy_target(target: Path) -> None:
+    """A patched copy's target: a folder that is new, empty or a ViWo patched copy. Asked before
+    any lock file is put there, so a refused folder of the user's is left exactly as it was."""
+    if target.exists() and not target.is_dir():
+        raise ViwoError("invalid_request", f"{target} is a file: the patched copy is a folder")
+    if target.is_dir() and any(p.name != ws.METADATA_DIR for p in target.iterdir()):
+        if not (target / MARKER).is_dir():
+            raise ViwoError("refused", f"{target} is not empty and is not a ViWo patched copy")
+
+
+def prepare_copy(rt, game: Path, target: Path, sink=None, stage="copy", reuse=False):
     """The patched copy (doc 18): a full copy of the game, marked. With `reuse`, a target that
     already is a patched copy is kept as it is, so patches and mods stack on it. A file the OS
     refuses to read is left out, said in a warn event and returned (callers report it too).
     The guard runs first, whatever the target's marker: an install a patched copy was copied
-    over carries the marker and is still the game."""
+    over carries the marker and is still the game. `sink` may be (sink, cancel): the copy then
+    stops between two files when the run is cancelled."""
+    sink, cancel = sink if isinstance(sink, tuple) else (sink, None)
     target = guarded(game, target, "patched copy", rt.temp_root)
-    if reuse and (target / MARKER).is_dir():
+    whole = (target / MARKER).is_dir() and not (target / MARKER / COPYING).exists()
+    if reuse and whole:
         return []
     rt.temp_root.mkdir(parents=True, exist_ok=True)
-    if target.exists() and any(p.name != ws.METADATA_DIR for p in target.iterdir()):
-        if not (target / MARKER).is_dir():
-            raise ViwoError("refused", f"{target} is not empty and is not a ViWo patched copy")
+    _copy_target(target)
     tell(sink, f"Copying the game to {target}", stage)  # said once nothing refuses the target
     if target.exists():
         for entry in target.iterdir():  # the lock file (.extraction_metadata) stays
             if entry.name != ws.METADATA_DIR:
                 shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
-    left = _copy_tree(game, target, teller(sink, stage))
-    (target / MARKER).mkdir(exist_ok=True)
+    (target / MARKER).mkdir(parents=True, exist_ok=True)  # marked first: a copy cut short by a
+    (target / MARKER / COPYING).write_text("", encoding="utf-8")  # cancel is ViWo's to redo
+    left = _copy_tree(game, target, teller(sink, stage), cancel)
+    (target / MARKER / COPYING).unlink()
     if left:
         tell(sink, not_copied(left), stage, "warn")
     return left
@@ -197,7 +221,8 @@ def _apply(rt, item: PlanItem, target: Path, ctx, options: dict | None = None) -
         cancel=ctx.cancel,
     )
     result = {**head, "backend": used, "members": len(item.members)}
-    if not outcome.ok:
+    if not outcome.ok:  # the packer's own reason, said where the run is watched
+        ctx.log(f"Packing {item.container} failed: {outcome.error}", "warn", "repack")
         return {**result, "failed": list(item.members), "error": outcome.error}
     packer = rt.backends[used]
     out, untouched = packer.output_for(container), {} if packer.override else item.untouched
@@ -234,10 +259,12 @@ def repack(rt, workspace: Path, target: Path | None, sink=None, cancel=None, **h
     game = source_game(workspace)
     if apply and target is not None:  # before the lock and the plan, whatever is planned
         target = guarded(game, target, "patched copy", rt.temp_root)
+        _apart(workspace, target)
+        _copy_target(target)
     decoded: list = []
     edits, skipped = edit_set(workspace, decoded)
     back, one_way = ways_back(rt, workspace, decoded)
-    items, warnings = plan(rt, game, edits + back, original_hashes(workspace), mode)
+    items, warnings, left = plan(rt, game, edits + back, original_hashes(workspace), mode)
     warnings += sorted({e.way.note for e in back if e.way.note})  # what the copy needs
     report = {
         "game": str(game),
@@ -246,11 +273,14 @@ def repack(rt, workspace: Path, target: Path | None, sink=None, cancel=None, **h
         "edits": len(edits) + len({e.way.derived for e in back}),
         "plan": describe(items),
         "skipped": skipped + one_way,
+        "left": left,  # containers with edits and no packer here: the copy lacks those edits
         "warnings": [*warnings, *_reminders(rt, items, game), *_unused(rt, options)],
         "options": masked_options(rt, options),
         "context": record_context(rt),  # effective ini, bindings, tool versions (doc 12.3)
     }
     if not apply or not items:
+        if apply and not items:  # never silent: nothing goes back, so no copy is made
+            report["warnings"].append("no patched copy was made: no edit can go back (see above)")
         return report
     if target is None:
         raise ViwoError("invalid_request", "no target folder for the patched copy")
@@ -278,7 +308,7 @@ def _build(rt, game: Path, target: Path, items: list[PlanItem], report: dict, co
     rt.temp_root.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="viwo-repack-", dir=rt.temp_root))
     try:
-        if left := prepare_copy(rt, game, target, sink, "repack"):
+        if left := prepare_copy(rt, game, target, (sink, cancel), "repack"):
             report["warnings"].append(not_copied(left))
         ctx = core_context(rt, "repack", target, work, sink, cancel)
         ctx.staging = work / "out"
@@ -290,7 +320,7 @@ def _build(rt, game: Path, target: Path, items: list[PlanItem], report: dict, co
             report["results"].append(_apply(rt, item, target, ctx, options))
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    report["verified"] = all(not r["failed"] for r in report["results"])
+    report["verified"] = all(not r["failed"] for r in report["results"]) and not report["left"]
     if changed := change_warning(before, snapshot(game), "repack"):
         report["warnings"].append(changed)
     write_atomic(target / MARKER / "report.json", json.dumps(report, indent=2))

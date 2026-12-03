@@ -71,26 +71,29 @@ def _loose_item(edits) -> PlanItem | None:
 
 
 def plan(rt, game: Path, edits: list, originals=None, mode: str = "mod"):
-    """(items, warnings). originals: container -> {member: sha256} of the extraction, for the
-    untouched check. mode: `mod` or `overwrite`, followed where the engine offers both."""
+    """(items, warnings, left). originals: container -> {member: sha256} of the extraction, for
+    the untouched check. mode: `mod` or `overwrite`, followed where the engine offers both.
+    `left`: the containers with edits that no packer here can write back."""
     groups = defaultdict(list)
     for edit in (e for e in edits if e.kind in ("member", "exported")):
         groups[(edit.container, edit.plugin)].append(edit)
     loose = [e for e in edits if e.kind in ("loose", "added")]
-    items, warnings = [], []
+    items, warnings, left = [], [], []
     for (container, owner), group in sorted(groups.items()):
         slot, why, plugin = _slot_of(rt, game, container, owner)
         binding = rt.bindings.get(slot)
         if not slot:
             warnings.append(f"{container}: {why or 'no packer for this container (yet)'}")
         elif binding is None or not binding.bound:
-            warnings.append(f"{container}: {slot} has no available backend (see `viwo slots`)")
+            why = "; ".join(binding.reasons[:1]) if binding is not None else ""
+            warnings.append(f"{container}: {slot} has no packer here: {why or 'see `viwo slots`'}")
+            left.append(container)
         else:
             got, extra = _container(rt, (container, slot, plugin), group, originals, mode)
             items += got
             warnings += extra
     head = _loose_item(loose)
-    return ([head] if head else []) + items, warnings
+    return ([head] if head else []) + items, warnings, left
 
 
 def _container(rt, where: tuple, group: list, originals, mode: str):

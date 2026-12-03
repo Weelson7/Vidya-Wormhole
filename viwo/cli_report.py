@@ -3,6 +3,7 @@ back into the game and how, what is one way and why, what can be read as code or
 what stopped. It only reads the run record, the provenance map and the bindings; the text is
 saved in the workspace's `.reports/` unless --no-save."""
 
+import sys
 from pathlib import Path
 
 from viwo.contracts.errors import Envelope, ViwoError
@@ -33,3 +34,20 @@ def text(data: dict) -> str:
 
     saved = f"\nSaved: {data['report']}" if data.get("report") else ""
     return shown(data).rstrip("\n") + saved
+
+
+def survey_command(rt, args) -> Envelope:
+    """`viwo survey`: one line a game, each step's progress, a file given for a folder said."""
+    from viwo.core.survey import survey
+
+    from .cli_extra import event_printer
+
+    if args.folder.is_file():
+        hint = f"a game folder or a folder of games, e.g. {args.folder.parent}"
+        raise ViwoError("invalid_request", f"{args.folder} is a file: survey takes a folder", hint)
+    if not args.folder.is_dir():
+        raise ViwoError("not_found", f"folder not found: {args.folder}")
+    quiet = getattr(args, "quiet", False)
+    note = None if quiet else (lambda g, i, n: print(f"[SURVEY] {i}/{n} {g}", file=sys.stderr))
+    games = survey(rt, args.folder, args.deep, note, None, event_printer(args))
+    return Envelope.success({"games": games})

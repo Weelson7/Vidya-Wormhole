@@ -282,6 +282,14 @@ an option, or turn it into a warning.
   library split ignores detection (a Ren'Py root splits into two generic games); a junction as
   a library member is followed outside the library.
 - [ ] 02: the CLI stores no survey report and cannot list the stored ones (the GUI does both).
+- [ ] 13: PNG bytes put into a `.txt` member pass the same-format check and then fail with
+  no reason; a 32x32 PNG for a 64x64 Doom flat is written and reported verified (the packer
+  does not check the size its format needs).
+- [ ] 13: counts: the GUI's GAME FILES COPIED counter is wrong; some report lines are
+  duplicated; new files outside `_added/` are ignored without a word; "NO EDITS YET" shows
+  beside a list of skipped edits.
+- [ ] 13: not proven: Unity `pack.unity` (needs a real Unity asset file), Ren'Py `.rpyc` to
+  `.rpy` (needs a real compiled `.rpyc`).
 - [ ] 03: a duplicate whose name differs only in case is recorded in provenance as
   `png/tex.png` while the file on disk is `Tex.png`.
 - [ ] 03: not proven: a child tool killed by a cancel mid-archive (needs a fixture that keeps

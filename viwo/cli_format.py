@@ -147,10 +147,10 @@ def repack(data: dict) -> str:
     for r in data.get("results", []):
         state = "verified" if not r["failed"] else f"FAILED: {', '.join(r['failed'][:5])}"
         lines.append(f"Packed  : {r.get('output') or r['container'] or 'loose files'} {state}")
+        lines += [f"          why: {r['error']}"] if r.get("error") else []
         lines += [f"          note: {note}" for note in r.get("notes", [])]  # never silent
-    lines += [f"Skipped : {s}" for s in data["skipped"]] + [
-        f"Warning : {w}" for w in data["warnings"]
-    ]
+    lines += [f"Skipped : {s}" for s in data["skipped"]]
+    lines += [f"Warning : {w}" for w in data["warnings"]]
     if "verified" in data:
         lines.append(
             f"Result  : {data['target']} ({'verified' if data['verified'] else 'NOT verified'})"

@@ -37,7 +37,7 @@ def cleanup(tmp, seconds: float = 10.0) -> None:
     while True:
         try:
             return tmp.cleanup()
-        except PermissionError:
+        except (PermissionError, RecursionError):  # 3.10's tempfile recurses on a busy folder
             if time.monotonic() > deadline:
                 raise
             time.sleep(0.2)

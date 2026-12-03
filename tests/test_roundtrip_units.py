@@ -39,16 +39,17 @@ class PlanTests(unittest.TestCase):
                 Edit(src, "exported", "", "img.png", "nobody"),  # its plugin is not loaded
             ]
             originals = {"data.zip": {"a.txt": "1", "b.txt": "2"}}
-            items, warnings = roundtrip.plan(rt, game, edits, originals)
+            items, warnings, _ = roundtrip.plan(rt, game, edits, originals)
             slots = {i.container: i.slot for i in items}
             self.assertEqual(slots, {"": "override", "data.zip": "pack.zip"})
             self.assertEqual(items[0].members.keys(), {"readme.txt", "mods/new.txt"})
             self.assertEqual(items[1].untouched, {"b.txt": "2"})  # what verify checks unchanged
             self.assertTrue(any(w.startswith("plain.bin: no packer") for w in warnings))
             self.assertEqual(len(warnings), 2)  # plain.bin, and the exported file
-            with mock.patch.dict(rt.bindings, {"pack.zip": mock.Mock(bound=False)}):
-                _, unbound = roundtrip.plan(rt, game, edits[2:3])
-            self.assertIn("pack.zip has no available backend", unbound[0])
+            with mock.patch.dict(rt.bindings, {"pack.zip": mock.Mock(bound=False, reasons=[])}):
+                _, unbound, left = roundtrip.plan(rt, game, edits[2:3])
+            self.assertIn("pack.zip has no packer here", unbound[0])
+            self.assertEqual(left, ["data.zip"])  # its edits are not in the copy: said
 
     def test_the_source_game_is_the_newest_extraction(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -158,7 +159,7 @@ class ApplyTests(unittest.TestCase):
             item = [roundtrip.PlanItem("", "override", {"a": root})]
             with mock.patch.object(roundtrip, "source_game", return_value=root):
                 with mock.patch.object(roundtrip, "edit_set", return_value=([], [])):
-                    with mock.patch.object(roundtrip, "plan", return_value=(item, [])):
+                    with mock.patch.object(roundtrip, "plan", return_value=(item, [], [])):
                         with self.assertRaises(ViwoError) as err:
                             roundtrip.repack(runtime(root), root, None)
             self.assertEqual(err.exception.code, "invalid_request")

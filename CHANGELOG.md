@@ -4,6 +4,30 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.46.5 (2026-12-03)
+The fourth feature proof: the round trip, `viwo repack` (`sqc/proof/features/13-repack.md`,
+run on 1.46.2). On Freedoom and 37 fixture games every untouched member came back byte for
+byte and every edit came back, and Chocolate Doom opened the rebuilt copy; what it found is
+fixed. (Its worst finding, a target spelled `\?\...` writing into the game, was the guard
+bypass already fixed in 1.46.3.)
+- **A workspace inside the copy it was rebuilt into was deleted with the user's edits**:
+  building a copy clears the folder first. The copy never holds its workspace nor lies in it.
+- **A build that was NOT verified exited 0 with `ok: true`**: it is a failure now (exit 1,
+  `ok: false`, the report still in `data`), as doc 12.4 says. **A packer's reason reached
+  `report.json` only**: it is said in the run, and the CLI prints it on a `why:` line.
+- **Edits whose container has no packer here were left out of a copy reported as verified**:
+  the copy is NOT verified, the container is listed (`left`) with the reason its packer is
+  missing.
+- **A cancel during the copy was not heard until the copy ended, and left a folder every
+  later build refused**: the copy stops between two files, it is marked first and says
+  `copying` until it is whole, so the next build redoes it and a patch or mod never stacks
+  on an unfinished copy.
+- A file as the target is said as one (it was an internal error); a folder of the user's is
+  refused before any lock file is put in it; a build with nothing that can go back says no
+  copy was made.
+- Left (`todo.md`): PNG bytes in a `.txt` member pass the format check; a picture of the wrong
+  size for a Doom flat is written and verified; some counts in the GUI.
+
 ## 1.46.4 (2026-12-03)
 The third feature proof: the survey (`sqc/proof/features/02-survey.md`). Its numbers matched
 the disk on every folder tried and it never wrote into a game; what gave a wrong picture is

@@ -113,7 +113,10 @@ def _repack(rt, args) -> Envelope:
     source = nullcontext() if args.plan else held(args.workspace, writes=False)
     with source:  # a build reads the workspace while no other process changes it
         report = repack(rt, args.workspace, args.out, note, **how)
-    return Envelope.success(report)
+    if report.get("verified") is not False:
+        return Envelope.success(report)
+    failed = ViwoError("failed", f"the patched copy {args.out} is NOT verified: see each FAILED")
+    return Envelope(False, report, failed.to_dict(), report["warnings"])  # doc 12.4: exit 1
 
 
 def _sanitize(rt, args) -> Envelope:
@@ -141,17 +144,9 @@ def _sanitize(rt, args) -> Envelope:
 
 
 def _survey(rt, args) -> Envelope:
-    from viwo.core.survey import survey
+    from .cli_report import survey_command  # cli_report imports this module
 
-    if args.folder.is_file():
-        hint = f"a game folder or a folder of games, e.g. {args.folder.parent}"
-        raise ViwoError("invalid_request", f"{args.folder} is a file: survey takes a folder", hint)
-    if not args.folder.is_dir():
-        raise ViwoError("not_found", f"folder not found: {args.folder}")
-    quiet = getattr(args, "quiet", False)
-    note = None if quiet else (lambda g, i, n: print(f"[SURVEY] {i}/{n} {g}", file=sys.stderr))
-    games = survey(rt, args.folder, args.deep, note, None, event_printer(args))
-    return Envelope.success({"games": games})
+    return survey_command(rt, args)
 
 
 def _diff(rt, args) -> Envelope:
