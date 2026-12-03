@@ -264,8 +264,9 @@ class EndToEndTests(unittest.TestCase):
             game.mkdir()
             (game / "game.apk").write_bytes(b.zip_of(b.apk_members(), b.STORED))
             (root / "my.jks").write_bytes(b"ks")
-            ini = f"[options.android]\nkeystore = {root / 'my.jks'}\nkey_alias = me\n"
-            rt = runtime(root, ini)
+            ini = "[options.android]\nkeystore = keys/../my.jks\nkey_alias = me\n"
+            rt = runtime(root, ini)  # a path of the ini: from the ini's folder, not the current
+            self.assertEqual(rt.owner_options("android")["keystore"], str(root / "my.jks"))
             self.assertFalse([p for p in rt.problems if "secret" in p], rt.problems)
             request = ExtractionRequest(str(game), str(root / "ws"))
             extract(rt, request, "j", lambda e: None, CancelToken())

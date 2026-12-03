@@ -91,10 +91,9 @@ def _write_all(archive: Path, dest: Path, ctx) -> tuple[int, list[str]]:
             if offset + size > len(blob):
                 cut += 1
                 continue
-            target = names.target(name.decode("utf-8", "replace"))
+            target = names.place(name.decode("utf-8", "replace"))
             if target is None:
                 continue
-            target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(decrypt(blob[offset : offset + size], key))
             written += 1
     notes = [f"{cut} entr(ies) past the end of the archive (cut short)"] if cut else []

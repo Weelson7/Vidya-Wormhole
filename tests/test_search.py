@@ -275,8 +275,9 @@ class WorkspaceTests(unittest.TestCase):
                 self.assertEqual(err.exception.code, "refused")
             (root / "mine").mkdir()
             (root / "mine" / "notes.txt").write_text("mine")
-            with self.assertRaises(ViwoError):
-                search.results_folder(game, root / "mine")  # someone else's files
+            mine = search.results_folder(game, root / "mine")  # the user's files: theirs
+            self.assertEqual(mine, root / "mine")
+            self.assertEqual([p.name for p in mine.iterdir()], ["notes.txt"])  # not claimed
             self.assertTrue(
                 (search.results_folder(game, root / "new") / ".viwo-workspace").is_file()
             )

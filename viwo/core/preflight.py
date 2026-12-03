@@ -109,8 +109,10 @@ def _install_missing(rt, todo: list[dict], sink, cancel) -> tuple[list[str], lis
     return installed, failed
 
 
-def preflight(rt, sink=None, cancel=None) -> dict:
-    """Checks, then (auto_install = on, the default) installs everything missing that can be."""
+def preflight(rt, sink=None, cancel=None, install: bool | None = None) -> dict:
+    """Checks, then installs everything missing that can be: when `auto_install` is on (the
+    default), or when the caller asks for it by name (`install`: SYSTEM's INSTALL ALL
+    MISSING is the user's own request, whatever the ini says of the start)."""
     tell(sink, f"Loaded {len(rt.plugins)} engine plugins, {len(rt.slots)} formats", "boot")
     items = check(rt, sink)
     home = thirdparty.home_of(rt.config)
@@ -122,7 +124,7 @@ def preflight(rt, sink=None, cancel=None) -> dict:
         if not i["available"] or i["kind"] == "python" and thirdparty.python_stale(i["id"], home)
     ]
     missing = [i for i in wanted if i["installable"] and not i["onDemand"]]
-    todo = missing if rt.config.auto_install else []
+    todo = missing if (rt.config.auto_install if install is None else install) else []
     installed, failed = _install_missing(rt, todo, sink, cancel)
     ready = sum(1 for i in items if i["available"]) + len(installed)
     tell(sink, f"Ready: {ready}/{len(items)} tools available", "ready")

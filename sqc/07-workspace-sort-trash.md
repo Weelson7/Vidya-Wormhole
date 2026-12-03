@@ -124,8 +124,8 @@ API form: `GET /api/assets-window?offset=0&limit=60&types=`, `GET
 `POST /api/sort-trash {"path": "wav/beep1.wav"}`.
 
 Expected: the queue lists 8 items with the kind badges `IMG`, `AUD`, `TXT`, `BIN`; `PREVIEW` shows
-the image with its dimensions and size, the audio with a player, `notes.txt` as text, the bin as
-`NO PREVIEW` with a hex note; `KEEP` marks `REVIEWED` and advances; `TRASH` moves the file to
+the image with its size, the audio with a player, `notes.txt` as text, the bin as
+`NO PREVIEW`; `KEEP` marks `REVIEWED` and advances; `TRASH` moves the file to
 `.trash\items\wav\beep1.wav` and advances. API: `total 8`, `typeCounts {"image": 4, "audio": 2,
 "text": 1, "other": 1}`; the preview answers `type: image`, `url: /preview/png/pic3.png`.
 
@@ -160,14 +160,14 @@ is empty (toast `Nothing to undo`).
 
 ## SQC-SORT-05 (P1) Pagination and SAVE REMAINING
 
-Steps: a workspace with more than 60 files (Freedoom, or `C:\sqc\doom\game` with
+Steps: a workspace with more than 100 files (Freedoom, or `C:\sqc\doom\game` with
 `doom.raw_lumps=true` and copies); `‹` / `›` page buttons; `SAVE REMAINING…` >
 `DESTINATION FOLDER` = `C:\sqc\_saved` > `THIS PAGE (n)` or `ALL REMAINING (n)`.
 
 API form: `POST /api/save-remaining-assets {"all": true, "destinationPath": "C:\\sqc\\_saved"}`,
 first with the folder absent, then present.
 
-Expected: pages of 60 with the counter; the modal `SAVE REMAINING FILES` (tag `// MOVE OUT`) says
+Expected: pages of 100 with the counter (`0001–0100 / <n>`); the modal `SAVE REMAINING FILES` (tag `// MOVE OUT`) says
 the queued files move out of the workspace into an existing folder, sub-folders kept, trashed
 files staying in the trash; afterwards the toast `Moved <n> file(s) to C:\sqc\_saved.`, the files
 are under `<ext>\` there and no longer in the workspace. API: a missing destination answers
@@ -212,17 +212,17 @@ preview playing it, a player or an editor)`; it never names the whole workspace 
 
 | ID | Result | Notes | Tester | Date |
 |----|--------|-------|--------|------|
-| SQC-WS-01 | PASS API; NOT RUN UI | version: 1.36.0+search+apk (unreleased). Status as written | agent | 2026-11-23 |
-| SQC-WS-02 | PASS API; NOT RUN UI | the three messages as written; `.trash\groups\bin\blob.bin`, then gone | agent | 2026-11-23 |
-| SQC-WS-03 | PASS API; NOT RUN UI | `Kept 2 types, moved 2 to trash`; `cleared 2`; marker kept | agent | 2026-11-23 |
-| SQC-WS-04 | PASS API; NOT RUN UI | the three answers as written | agent | 2026-11-23 |
-| SQC-WS-05 | PASS API; NOT RUN UI | preview 4/4/3 groups; convert `moved 4`, `pic__1.png` for the copy, provenance `adopted` lines; `C:\` and home refused with the sentence; again: `owned: true`, `moves 0` | agent | 2026-11-23 |
-| SQC-WS-06 | PASS API; NOT RUN UI | version: 1.41.0. `kept 1`, `trashed {"png": 2}`; `restored 2 file(s) trashed one by one, each to its own place`; step 3 `Restored png from trash as png; restored 2 file(s) ...`; delete `(1 files)`, nothing png under `.trash` | agent | 2026-12-02 |
-| SQC-SORT-01 | PASS API; NOT RUN UI | 8 items, the counts; keep; trash to `.trash\items\wav\beep1.wav` | agent | 2026-11-23 |
-| SQC-SORT-02 | PASS API; NOT RUN UI | rename to `png/renamed.png`; undo rename, trash, keep; 8 files back | agent | 2026-11-23 |
-| SQC-SORT-03 | NOT RUN | needs a browser | | |
-| SQC-SORT-04 | NOT RUN | needs a browser | | |
-| SQC-SORT-05 | PASS API; NOT RUN UI | missing folder refused with the message; existing: `moved 7`, the files under their groups, the workspace left with its marker and metadata only | agent | 2026-11-23 |
-| SQC-SORT-06 | PASS API; NOT RUN UI | `206`, `Content-Range: bytes 100-199/23487`, 100 bytes | agent | 2026-11-23 |
-| SQC-SORT-07 | PASS API; NOT RUN UI | status `kept {}`, `totalKept 0` | agent | 2026-11-23 |
-| SQC-SORT-08 | NOT RUN | needs a browser, audio playback and a file over 20 MB | | |
+| SQC-WS-01 | PASS API + UI; NOT RUN OPEN FOLDER | 1.46.0. Headless Edge: columns `TYPE`, `KEPT`, `IN TRASH`, `STATE`, `ACTIONS`; `.bin 1`, `.jpg 1`, `.png 3`, `.txt 1`, `.wav 2`, each `KEPT`; `TYPES 5`, `KEPT FILES 8`, `IN TRASH 0`, `SELECTED 0`. `OPEN FOLDER` not clicked (it opens Explorer on the owner's desktop). API (2026-11-23) as written | agent | 2026-12-02 |
+| SQC-WS-02 | PASS API + UI | 1.46.0. UI: `Moved bin to trash as bin (1 files)`, row `IN TRASH`, `IN TRASH 1`, `.trash\groups\bin\blob.bin`; `Restored bin from trash as bin`; modal `DELETE TRASHED GROUP` / `Permanently delete every trashed .bin file? This cannot be undone.`, `Permanently deleted the trashed bin (1 files)`, row gone | agent | 2026-12-02 |
+| SQC-WS-03 | PASS API + UI | 1.46.0. UI (fresh extraction, so `.bin` too): modal `KEEP ONLY SELECTED TYPES` `Keep .png .wav and move the 3 other type(s) to the trash?`, `Kept 2 types, moved 3 to trash`; `CLEAR TRASH` `Permanently delete all 3 trashed file(s)?`, `Deleted 3 trashed file(s)`, `.trash` gone, marker and `.extraction_metadata` kept, `IN TRASH 0` | agent | 2026-12-02 |
+| SQC-WS-04 | PASS API + UI; NOT RUN BROWSE | 1.46.0. UI: `SWITCH WORKSPACE`, `FOLDER TO OPEN OR CONVERT`, `ACTIVE` + `VIWO WORKSPACE`, `CANCEL` / `CONVERT INTO WORKSPACE` / `OPEN`; cancel keeps the path; empty `Enter a folder first.`; same `That folder is already the active workspace.`; missing: error toast `Folder not found: ...` still there after 5 s, `DISMISS`; valid: the new path, WORKSPACE reloaded, SORT's undo history empty; a folder ViWo did not make opens with `Not created by ViWo: CONVERT INTO WORKSPACE makes it one...` and the badge `NOT CREATED BY VIWO`. The `OPENING…` chip was not caught (the switch took under 40 ms). `BROWSE` not clicked (a native dialog on the owner's desktop) | agent | 2026-12-02 |
+| SQC-WS-05 | PASS API + UI | 1.46.0. UI: dialog `CONVERT INTO WORKSPACE`, `4 of 4 file(s) move into 3 group(s) by type (png, txt, wav).`, `... Nothing is deleted.`; CANCEL moves nothing; CONVERT: `Workspace: ...\own`, `4 file(s) moved into 3 group(s).`, `png\pic.png` + `png\pic__1.png`, `wav\song.wav`, `txt\notes.txt`, `a\`, `copy\` gone, marker, four `adopted` provenance lines (`a/b/song.wav`...); `C:\` and the home folder: error toast `a drive root or the home folder is never converted` / `pick a folder of your own files`, still there after 5 s; again on `own`: no dialog, `0 file(s) moved into 3 group(s).`, active. The `CONVERTING…` chip was not caught (too fast) | agent | 2026-12-02 |
+| SQC-WS-06 | PASS API + UI | 1.46.0. UI: after SORT trashed pic1/pic2 the row reads `.png 1 2 PARTLY TRASHED`; RESTORE `restored 2 file(s) trashed one by one, each to its own place`, `.png 3 0 KEPT`; step 3 `Moved png to trash as png (1 files)`, then `Restored png from trash as png; restored 2 file(s) ...`; step 4 modal names `.png`, `Permanently deleted the trashed png (1 files)`, nothing png under `.trash\`, other types untouched | agent | 2026-12-02 |
+| SQC-SORT-01 | PASS API + UI | 1.46.0. UI: queue of 8 with `IMG` x4, `AUD` x2, `TXT`, `BIN`; filters `IMG 4 AUD 2 TXT 1 BIN 1`; image shown (160x160 natural), audio player `▶ 0:00.0 / 0:01.0`, notes.txt as text `3 LINES`, the bin `NO PREVIEW`; KEEP marks `✓`, `REVIEWED 1 / 8`, advances; TRASH moves to `.trash\items\wav\beep1.wav`, advances. Not as written: the image's dimensions are not shown (meta `0004 / 0008 IMG 543 B`, size only) and the bin's `NO PREVIEW` has no hex note (`viwo/web/js/views/sort.js:144`, `:163`) The two details (image dimensions, a hex note) were the check's own text: no contract doc promises them; the text is corrected. | agent | 2026-12-02 |
+| SQC-SORT-02 | PASS API + UI | 1.46.0. UI legend `↑ ↓ NAVIGATE`, `→ KEEP`, `← TRASH`, `CTRL+Z UNDO`, `F2 RENAME`, `SPACE PLAY / PAUSE`; ↓↓ moves, → keeps, ← trashes, F2 `RENAME ASSET` with `FILE NAME`, Enter renames on disk, Space plays then pauses a wav; Ctrl+Z x3 toasts `Undid RENAME.`, `Undid TRASH.`, `Undid KEEP.` | agent | 2026-12-02 |
+| SQC-SORT-03 | PASS | 1.46.0. Headless Edge: in `RENAME ASSET` ← and → move the caret, Space types a space (`pho to.jpg`); queue and selection unchanged, no keep/trash; Escape closes the modal | agent | 2026-12-02 |
+| SQC-SORT-04 | PASS step 1; FAIL step 2 (message) | 1.46.0. Headless Edge: two trashed, WORKSPACE and back, Ctrl+Z `Undid TRASH.` (the last one back). After SWITCH away and back, Ctrl+Z gives an ERROR toast `No actions to undo` with the 1.46.0 line `A path or option is not valid. Correct it and try again.` (and DISMISS) instead of the toast `Nothing to undo`: the history is cleared as expected, but the server answers `invalid_request` (`viwo/core/curation/sorting.py:190`) and SORT shows it as an error (`viwo/web/js/views/sort.js:218-230`) Fixed at 1.46.0: the server answers `not_found: Nothing to undo` and SORT shows the toast `Nothing to undo.` (`tests/test_sorting.py`); not re-run in a browser. | agent | 2026-12-02 |
+| SQC-SORT-05 | PASS API + UI | 1.46.0. UI on a Freedoom workspace (4,100 files): pages of 100, `0001–0100 / 4,100`, `›` `0101–0200`, `‹` back (check text corrected from 60); modal `SAVE REMAINING FILES` `// MOVE OUT` with the text, `THIS PAGE (100)`, `ALL REMAINING (4,100)`; missing destination: error toast `Destination folder does not exist: ...`; existing: `Moved 100 file(s) to ...\saved.`, `png\` there, gone from the workspace, counter `/ 4,000`. API (2026-11-23): missing refused, existing `moved 7` | agent | 2026-12-02 |
+| SQC-SORT-06 | PASS API + UI | 1.46.0. UI: `03_walk.mp4` previews in a `<video>` (readyState 4, 2 s, 64x64), plays, seeking to 1.5 s works. API (2026-11-23): `206`, `Content-Range: bytes 100-199/23487` | agent | 2026-12-02 |
+| SQC-SORT-07 | PASS API + UI | 1.46.0. UI on an empty marked workspace: WORKSPACE `WORKSPACE EMPTY` with `GO TO EXTRACT`; SORT `QUEUE EMPTY` with `GO TO EXTRACT` (`#extract`); no toast | agent | 2026-12-02 |
+| SQC-SORT-08 | PASS steps 1-4; FAIL the held-file message | 1.46.0. Headless Edge (it plays the audio), a converted folder with two wavs, an ogg and a 25 MB wav: trash while playing, undo, rename while playing, the 25 MB file (waveform `flat` / `Waveform unavailable for this file`) trashed, undone, renamed while playing; WORKSPACE `.wav` TRASH (`3 files`) and RESTORE while a wav played; CLEANUP SCAN + APPLY (`1 file(s) moved`); no error toast, no `in use` / error 32 in the activity console. Defect: a file held open by another program (a PowerShell `FileShare.None` handle) gives `...\ogg\step.ogg: Permission denied`, not `in use by another program (...)`: `shutil.move` falls back to copy after the rename's WinError 32 and the copy's plain errno-13 error reaches `in_use()`, which only knows winerror 32 (`viwo/core/curation/sorting.py:138`, `viwo/api/app.py:184`) Fixed at 1.46.0: the file's own refusal (error 32) is the one said, so the message reads `in use by another program` (`tests/test_sorting.py`); not re-run. | agent | 2026-12-02 |

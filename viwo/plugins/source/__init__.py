@@ -100,10 +100,9 @@ class VpkBuiltin(Unarchiver):
                         continue
                     source.seek((base if index == 0x7FFF else 0) + offset)
                     data = source.read(length)
-                    target = names.target(path)
+                    target = names.place(path)
                     if target is None:
                         continue
-                    target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_bytes(preload + data)
                     skipped["cut short"] += len(data) != length
                     written += 1

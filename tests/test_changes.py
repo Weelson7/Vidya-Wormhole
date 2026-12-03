@@ -100,9 +100,11 @@ class FolderTests(unittest.TestCase):
         with self.assertRaises(ViwoError) as unknown:
             changes.diff(self.ws, "never-taken")
         self.assertEqual(unknown.exception.code, "not_found")
-        with self.assertRaises(ViwoError) as foreign:  # the app's own folder is no workspace
-            changes.snap(self.app, "x", [self.app], [])
-        self.assertEqual(foreign.exception.code, "refused")
+        mine = self.root / "mine"  # a folder of the user's own: the snapshot goes beside its
+        mine.mkdir()  # files, and it is not made a workspace
+        (mine / "notes.txt").write_text("x")
+        changes.snap(mine, "x", [self.app], [])
+        self.assertEqual(sorted(p.name for p in mine.iterdir()), [".changes", "notes.txt"])
         self.assertEqual([s["name"] for s in changes.names(self.ws)], ["big"])
 
     def test_cli_and_api(self) -> None:

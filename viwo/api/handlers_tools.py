@@ -196,10 +196,11 @@ def mod_package(app: App, d: dict) -> dict:
 
 
 def run_preflight(app: App, d: dict) -> dict:
-    """Startup check (job "preflight"): one event per dependency, for the landing screen."""
+    """Startup check (job "preflight"): one event per dependency, for the landing screen.
+    `{install: true}` (INSTALL ALL MISSING) installs even with `auto_install = off`."""
 
     def run(jid, sink, cancel) -> dict:
-        report = preflight(app.rt, sink, cancel)
+        report = preflight(app.rt, sink, cancel, True if d.get("install") is True else None)
         if report["installed"]:
             app.reload()  # newly installed tools bind now
         return {"success": True, **report}

@@ -49,9 +49,10 @@ Steps: `EXTRACT`, target `C:\sqc\_mixed\game`, in `MODE` try `AUTO`, `SINGLE` (p
 engine`), `MIXED` (tick `Ren'Py` and `Doom engine`, `POLICY` = `SELECTED`: `only the plugins
 picked below`), run each.
 
-Expected: the action bar explains the choice (`AUTO: Ren'Py`, `SINGLE: Doom engine`, `MIXED: 2
-plugins · only the plugins picked below`); each run's `Selected plugin(s)` line in `LIVE FEED`
-matches; `JOBS` shows three `EXTRACTION` jobs.
+Expected: the action bar names the choice (`game · AUTO renpy · all types → <ws>`, `game ·
+SINGLE doom · ...`, `game · MIXED renpy+doom · ...`; MIXED's `POLICY` row reads `only the plugins
+picked below`); each run's `Selected plugin(s)` line in `LIVE FEED` matches; `JOBS` shows three
+`EXTRACTION` jobs.
 
 ## SQC-MODE-05 (P0) Carve modes
 
@@ -94,7 +95,7 @@ Expected: 2: exit 2, `viwo: needs_decision: C:\sqc\_ws\exist already holds an ex
 --on-existing new | replace | cancel`. 3: a sibling `C:\sqc\_ws\exist-2` is created and used.
 4: the groups in `exist` are replaced; the marker and metadata stay. 5: exit 130, `viwo:
 cancelled: extraction cancelled by the re-extraction choice`. In the UI the same situation opens
-a modal `WORKSPACE NOT EMPTY` with `NEW`, `REPLACE`, `CANCEL`.
+a modal `WORKSPACE ALREADY HOLDS AN EXTRACTION` with `CANCEL`, `REPLACE`, `NEW FOLDER`.
 
 ## SQC-MODE-08 (P1) Plugin options: bool, string, secret
 
@@ -166,12 +167,12 @@ profile 'nosuch'; one of ('godot', 'renpy', 'unity', 'unreal', 'custom', 'mixed'
 | SQC-MODE-01 | PASS | version: 1.36.0+search+apk (unreleased). renpy, doom2.wad unpacked, 13 files | agent | 2026-11-23 |
 | SQC-MODE-02 | PASS | 16 files (`exe\MyVN.exe`, `py\__init__.py` among them); `nosuch` -> exit 2 with the 33 ids | agent | 2026-11-23 |
 | SQC-MODE-03 | PASS | selected: renpy, doom; detected: renpy, doom; all: 33 plugins, export warnings only, exit 0 | agent | 2026-11-23 |
-| SQC-MODE-04 | NOT RUN | needs a browser | | |
-| SQC-MODE-05 | PASS CLI; NOT RUN UI | unknown/all: 15 carved; off: 1 file; nested-traversal with `all`: no CARVE stage (only known formats there). Doc 3.1 describes `all` as "every file ... skipping suffixes an exporter claims"; the code does the opposite on claims (see report) | agent | 2026-11-23 |
-| SQC-MODE-06 | PASS CLI; NOT RUN UI | 2 png, the filter warning, `selected_exts [".png"]` | agent | 2026-11-23 |
-| SQC-MODE-07 | PASS CLI; NOT RUN UI | needs_decision exit 2, `exist-2`, replace, cancel exit 130 | agent | 2026-11-23 |
-| SQC-MODE-08 | PASS 1, 3; NOT RUN 2 | step 3: `[options.godot] encryption_key: secrets are not allowed in the ini`, exit 2 (a file not named startup.ini is checked as a distro: `name must be <os>-<profile>.ini`) | agent | 2026-11-23 |
+| SQC-MODE-04 | PASS | 1.46.0. Headless Edge on `_mixed\game`: AUTO bar `game · AUTO renpy`, feed `Selected plugin(s): renpy`, 13 files; SINGLE (`Doom engine` chip) `game · SINGLE doom`, `Selected plugin(s): doom`, 16 files; MIXED (Ren'Py + Doom, `SELECTED`, `only the plugins picked below`) `game · MIXED renpy+doom`, `Selected plugin(s): renpy, doom`; JOBS lists the `EXTRACTION` jobs, SUCCEEDED. Check text corrected to today's action-bar wording | agent | 2026-12-02 |
+| SQC-MODE-05 | PASS CLI + UI | 1.46.0. UI: buttons `UNKNOWN ALL OFF` with the three notes as written; UNKNOWN `Carved 15 file(s) from assets.bin`, OFF no CARVE line and 1 file, ALL the same 15. CLI (2026-11-23): unknown/all 15, off 1 file, nested-traversal with `all` no CARVE stage. Doc 3.1 describes `all` as "every file ... skipping suffixes an exporter claims"; the code does the opposite on claims (see the 2026-11-23 report) | agent | 2026-12-02 |
+| SQC-MODE-06 | PASS CLI + UI | 1.46.0. UI: `IMAGES` fills `.png .jpg .jpeg .webp .gif .bmp .dds`; run: 2 png, warning `extension filter: 3 file(s) of other types left out (zip 1, ogg 1, txt 1)`; `CLEAR`, `.ogg .txt`: `ogg 1`, `txt 1` only. CLI (2026-11-23) as written | agent | 2026-12-02 |
+| SQC-MODE-07 | PASS CLI + UI | 1.46.0. UI: the second run opens `WORKSPACE ALREADY HOLDS AN EXTRACTION` with `CANCEL`, `REPLACE`, `NEW FOLDER` (check text corrected); CANCEL runs nothing; NEW FOLDER writes `exist-ui-2`; REPLACE `Preparing workspace ... (replace)`, 5 files. CLI (2026-11-23) as written | agent | 2026-12-02 |
+| SQC-MODE-08 | PASS | 1.46.0. Step 2 (SINGLE, each plugin): password fields with `SECRET · NEVER STORED` for Godot `PCK encryption key`, Unreal `AES-256 key`, Wolf RPG `Archive key`, Defold `Resource key (XTEA)`, Android keystore and key passwords; Overwatch `modes` text `extract-unlocks,extract-general,extract-maps`; the value sent with the run and stored as `<secret>` (SQC-EXT-07 step 3). Step 3 (2026-11-23): refused, exit 2 | agent | 2026-12-02 |
 | SQC-MODE-09 | PASS | identical files; needs_key exit 1 with the hint; with the key extracted | agent | 2026-11-23 |
-| SQC-MODE-10 | NOT RUN | needs a browser | | |
+| SQC-MODE-10 | PASS | 1.46.0. Headless Edge, the zip bomb: `CANCEL JOB` 1.4 s after RUN; toasts `Cancellation requested.`, `Extraction cancelled.`; RESULT `CANCELLED`, `EXTRACTION // CANCELLED`; job `cancelled`; the workspace keeps `.viwo-workspace`; `bomb.zip` unchanged (sha256 + mtime) | agent | 2026-12-02 |
 | SQC-MODE-11 | PASS | fixture: 7 files, same names and bytes, provenance equal (too small for a worker line). Freedoom (`Test-games\freedoom`, `--carve all`): `[CORE:IDENTIFY] Looking for nested archives in 6,669 extracted file(s) on 1 workers` / `on 16 workers`, `Identified files: n / 6,669` every second, `freedoom1.wad: 500/3109 lumps`...; both runs 4,100 files, every byte equal, provenance equal (6,679 lines); game unchanged | agent | 2026-11-23 |
 | SQC-MODE-12 | PASS | 1: doom only, `rpa\images.rpa` kept, 14 files; 2: renpy only, 4 files; 3: exit 2 with the list | agent | 2026-11-23 |

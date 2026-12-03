@@ -86,6 +86,13 @@ class RpgMakerPipelineTests(unittest.TestCase):
                 request = ExtractionRequest(str(game), str(root / f"ws-{game.name}"))
                 result = extract(runtime(root), request, "j", lambda e: None, CancelToken())
                 self.assertEqual(result.runs[0].plugin_id, "rpgmaker", result.warnings)
+                said = [w for w in result.runs[0].warnings if "exported nothing" in w]
+                if game is vx:  # no MV media in a VX Ace game: said, with the reason beside it
+                    self.assertEqual(len(said), 1, result.runs[0].warnings)
+                    why = [w for w in result.runs[0].warnings if "note(s), first" in w]
+                    self.assertIn("no encrypted MV/MZ media (", why[0])
+                else:
+                    self.assertEqual(said, [])
             self.assertEqual((root / "ws-vx" / "png" / "Actor1.png").read_bytes(), png)
             self.assertFalse(list(root.rglob("evil.txt")))  # traversal entry skipped
             self.assertEqual((root / "ws-mv" / "png" / "Actor2.png").read_bytes(), png)

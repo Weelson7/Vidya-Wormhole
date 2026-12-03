@@ -79,11 +79,16 @@ The presentation tools (`tools/presentation/`: `frames.py`, `deck.py`, `tech_pdf
   0.3 ms and 1 ms each on this NTFS volume, done by one writer (done at once they are slower:
   measured). An antivirus adds its first read of every new file on top; `av_exclusions` removes
   that when ViWo runs elevated.
-  Still open: a unique AOB signature reads its whole file several times
-  (`patch_tools.signature`; `--signatures 0` skips it); other plugins' writers still make a
-  folder and look a name up per file, as the Doom reader did (their fixtures are too small to
-  measure); `viwo trace` and `viwo record` were not profiled (Frida and the sound package are
-  not installed for Python 3.10 here).
+  After the rounds (1.46.0): what an unpacker pays per member besides the write, the
+  safe-name and containment check of `ws.Names.target`, 1.5 ms to 0.05 ms (20,000 members in
+  400 folders: asked once a folder; the write itself is 0.4 to 0.6 ms), and the readers that
+  write the most members (zip/tar, VPK, BSA/BA2, RGSSAD, Total War packs, XP3, RPA) make a
+  folder once (`names.place`); a content search asking eight signatures of a 1 GiB file
+  9.4 s to 2.4 s (one pass for all of them, not one each).
+  Still open: the other readers still call `mkdir` per member (67 µs each on an existing
+  folder); none of this was measured on a real archive of those engines; `viwo trace` and
+  `viwo record` were not profiled (Frida and the sound package are not installed for
+  Python 3.10 here).
 
 ## Gotchas
 
@@ -124,15 +129,17 @@ The presentation tools (`tools/presentation/`: `frames.py`, `deck.py`, `tech_pdf
 - Godot (the test games carry no PCK data), Bethesda, RPG Maker with a packed archive,
   QuickBMS on a real archive, Overwatch (the independent operator's).
 
-**Linux (WSL Ubuntu-22.04, Python 3.10.12, ran at 1.30.x)**
-The suite runs: `Ran 826 tests in 148 modules; FAILED: test_hook, test_owmdl, test_thirdparty` (`test_owmdl` was fixed at 1.31.1 and Pillow declared at 1.35; not rerun since),
-with Pillow + UnityPy installed (without them ~26 modules fail for want of those deps). What is
-left, by cause:
-- `test_hook`, `test_thirdparty` (`test_python_pins...`): the 3.10 locks were written at 1.37 for
-  Windows and Linux (the dev venv is 3.10 since), all but two pins whose versions publish no 3.10
-  wheels: `soundcard` (its numpy 2.5.4 needs 3.11+) and `angr` 9.2.223. Not rerun on Linux since.
-- `test_thirdparty` (`...ships_in_the_wheel`): the dev venv needs the `wheel` package
-  (`bdist_wheel`); not a ViWo bug.
+**Linux (WSL Ubuntu-22.04, Python 3.10.12, ran at 1.46.0 on 2026-12-02)**
+The suite passes: `Ran 1192 tests in 188 modules in 321s on 16 workers (skipped=58); OK`, in a
+venv with `pip install -e ".[unity,sevenzip,renpy,lz4,dev]"` plus the pinned `capstone` and
+`pycdlib` (a copy of the tree in the Linux file system, not `/mnt/c`). The 58 skipped tests
+need what that venv does not hold: the real tools (`VIWO_L5`), Windows itself, Frida. Found by
+that run and fixed: a child ViWo killed and had not yet collected (a zombie) counted as alive
+(`os/linux.py` `pid_alive`), so on Linux a started QEMU was never seen to end; two tests
+assumed Windows. Still open on Linux:
+- No pinned tool has run there: the installs, the real-tool tests and a real game pass were
+  never done on Linux, and `soundcard` (its numpy 2.5.4 needs 3.11+) and `angr` 9.2.223
+  publish no 3.10 wheels.
 - The memory ceiling, the child cap and `memory_room` have a Linux side still only unit-tested.
 
 **Open in the code**
@@ -176,12 +183,6 @@ left, by cause:
 - Content search (doc 6.7) is tests-only: not yet run on a real game folder or workspace. It
   reads one file at a time (no worker pool: the matching holds the GIL); a UTF-16 needle also
   matches at odd offsets (raw bytes, no alignment rule); no accent folding in any-case text.
-- The game-folder guard (doc 3.1), with or without a game path, knows the games ViWo was given,
-  Steam libraries, Epic and GOG installs and patched copies; a game ViWo was never given, from
-  no store with marks, is still out of its reach. A patched copy or workspace inside a Steam
-  library (`steamapps\common\<x>-patched` beside the game) is refused like any other target
-  there; the server's own folders (`[server] workspace`, `merged`, `logs`, `temp`) are made at
-  start without the guard.
 - `memory_image` targets (doc 6.5): a full-memory minidump takes Ghidra long (a 14.6 MB dump
   of `ping.exe`: 47 min, 21,859 functions decompiled); a game's dump is far larger. Not yet
   run on a game's dump; the Linux `.mem` layout has no reader.

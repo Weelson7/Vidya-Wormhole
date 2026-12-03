@@ -180,7 +180,13 @@ class HostTests(unittest.TestCase):
             self.assertEqual(host.data_home(), Path("/x/data"))
         for effect, alive in ((None, True), (ProcessLookupError, False), (PermissionError, True)):
             with mock.patch.object(linux.os, "kill", side_effect=effect):
-                self.assertEqual(linux.LinuxOS.pid_alive(4), alive)
+                with mock.patch("builtins.open", side_effect=OSError("no /proc")):
+                    self.assertEqual(linux.LinuxOS.pid_alive(4), alive)
+        for stat, alive in ((b"4 (a) b) Z 1 4", False), (b"4 (qemu) S 1 4", True), (b"", True)):
+            proc = mock.mock_open(read_data=stat)  # a zombie answers the signal and is gone
+            with mock.patch.object(linux.os, "kill"), mock.patch("builtins.open", proc):
+                self.assertEqual(linux.LinuxOS.pid_alive(4), alive, stat)
+            proc.assert_called_once_with("/proc/4/stat", "rb")
         with mock.patch.object(linux.os, "kill") as kill:  # 0 would signal this process's group
             self.assertFalse(linux.LinuxOS.pid_alive(0) or linux.LinuxOS.pid_alive(-3))
         kill.assert_not_called()

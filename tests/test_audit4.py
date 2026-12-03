@@ -44,6 +44,60 @@ class NamesTests(unittest.TestCase):
                     self.assertEqual(original, path.read_text(encoding="utf-8").strip("/"), rel)
                     self.assertNotIn(path.name, ws.OWN_FILES, rel)  # never ViWo's own name
 
+    def test_containment_asked_once_a_folder_is_the_whole_check(self) -> None:
+        """A member is kept inside dest exactly when the whole check keeps it, a linked folder
+        in dest and a file already there included; a folder of new members is asked once, and
+        `place` makes it once."""
+        import os
+        import subprocess
+        import sys
+        from unittest import mock
+
+        rng = random.Random(43)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dest, away, link = root / "dest", root / "away", root / "dest" / "out"
+            (dest / "real" / "deep").mkdir(parents=True)
+            (dest / "real" / "there.bin").write_bytes(b"already there")
+            away.mkdir()
+            if sys.platform == "win32":
+                made = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(away)],
+                                      capture_output=True)  # fmt: skip
+            else:
+                made = os.symlink(away, link)
+            self.addCleanup(
+                lambda: link.is_dir() and (os.rmdir if os.name == "nt" else os.unlink)(link)
+            )
+            self.assertTrue(link.is_dir(), made)
+            names, tops = ws.Names(dest), ["real", "real/deep", "out", "out/in", "new", "new/x"]
+            for i in range(200):
+                name = f"{rng.choice(tops)}/{rng.choice(['there.bin', f'f{i}.bin'])}"
+                want = ws.inside(dest, dest.joinpath(*name.split("/")))
+                self.assertEqual(want, not name.startswith("out"), name)
+                got = names.target(name)
+                self.assertEqual(got is not None, want, name)
+            self.assertFalse(list(away.iterdir()))
+            asked, real = [], ws.inside
+            fresh = ws.Names(dest)
+            with mock.patch.object(ws, "inside", lambda r, p: asked.append(p) or real(r, p)):
+                for i in range(50):
+                    self.assertIsNotNone(fresh.target(f"new/x/f{i}.bin"))
+                self.assertEqual(asked, [dest / "new" / "x"])  # the folder, once
+                self.assertIsNotNone(fresh.target("real/there.bin"))  # something is there
+                self.assertEqual(asked[1:], [dest / "real", dest / "real" / "there.bin"])
+            made_dirs, mkdir = [], Path.mkdir
+
+            def counted(self, *args, **kwargs):
+                if kwargs.get("parents"):  # the caller's own call, not pathlib's second try
+                    made_dirs.append(self)
+                return mkdir(self, *args, **kwargs)
+
+            with mock.patch.object(Path, "mkdir", counted):
+                for i in range(30):
+                    fresh.place(f"made/once/g{i}.bin").write_bytes(b"x")
+            self.assertEqual(made_dirs.count(dest / "made" / "once"), 1)
+            self.assertEqual(len(list((dest / "made" / "once").iterdir())), 30)
+
 
 class RoundTripNamesTests(unittest.TestCase):
     def test_a_container_holding_a_name_windows_cannot_hold_verifies(self) -> None:
@@ -116,19 +170,25 @@ class ApiTests(unittest.TestCase):
         self.assertIn("x64dbg: download refused", job.error["message"])
         self.assertTrue(any("Could not install x64dbg" in m for m in said), said)
 
-    def test_runtime_and_attach_refuse_a_foreign_workspace_and_name_a_bad_number(self) -> None:
+    def test_attach_refuses_its_own_game_as_the_workspace_and_a_bad_number_is_named(self) -> None:
         from viwo.api.handlers_capture import CAPTURE_POST
 
         game = self.root / "game"
         game.mkdir()
         (game / "Game.exe").write_bytes(b"MZ")
-        self.app.set_workspace(game)  # a game folder opened as the workspace
-        for route, body in (
-            ("/api/runtime/dump", {"name": "Game.exe"}),
-            ("/api/runtime/attach", {"gamePath": str(game), "targetKey": "game-exe"}),
-        ):
-            self.assertEqual(CAPTURE_POST[route](self.app, body)["code"], "refused", route)
+        self.app.set_workspace(game)  # the run's own game opened as the workspace: refused
+        body = {"gamePath": str(game), "targetKey": "game-exe"}
+        answer = CAPTURE_POST["/api/runtime/attach"](self.app, body)
+        self.assertEqual(answer["code"], "refused")
+        self.assertIn("is the game folder", answer["error"])
         self.assertEqual(list(game.iterdir()), [game / "Game.exe"])  # nothing written there
+        mine = self.root / "mine"  # a folder of the user's own, no game named: theirs to choose
+        mine.mkdir()
+        (mine / "notes.txt").write_text("x")
+        self.app.set_workspace(mine)
+        answer = CAPTURE_POST["/api/runtime/dump"](self.app, {"name": "no-such-process.exe"})
+        self.assertEqual(answer["error"], "the dynamic arm is off")  # the switch, not the place
+        self.assertEqual((mine / "notes.txt").read_text(), "x")
         self.app.set_workspace(self.root / "ws")
         for pid in ("12a", True, [3]):
             answer = CAPTURE_POST["/api/runtime/dump"](self.app, {"pid": pid})

@@ -100,7 +100,7 @@ export async function runLanding() {
     root.dataset.state = "bad";
   }
   paint();
-  await sleep(Math.max(0, MIN_HOLD - (Date.now() - t0)));
+  await sleep(Math.max(RM.matches ? 460 : 0, MIN_HOLD - (Date.now() - t0))); // reduced motion has no fade to read the summary in
   store(true);
   emit("preflight", report);
   root.dataset.state = "out";

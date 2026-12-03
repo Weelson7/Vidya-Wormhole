@@ -120,7 +120,7 @@ names the check that failed; the check's row in `sqc/` holds the exact output. N
 ## B. Mine
 - [x] (1.41.1) On Linux a recorded pid of 0 counted as alive, so a gone QEMU session answered
   `busy` instead of "exited": a process id of 0 or below is never alive (`viwo/os`).
-- [ ] Rerun the suite on Linux (WSL, Python 3.10) and bring HANDOFF's Linux section up to date.
+- [x] (1.46.0) Rerun the suite on Linux (WSL, Python 3.10) and bring HANDOFF's Linux section up to date.
 
 ## C. Capability gaps parked earlier (2026-11-19)
 
@@ -165,51 +165,93 @@ Sharing patches and community scripts tie to the **indexes repo, which is owner/
   `stop` racing the holder crashed it with a PermissionError.
 - [x] (1.44.1) **A QEMU start fails now and then with `busy` and leaves its QEMU running** (SQC-ISO-11,
   -18): the QMP greeting can take longer than the client waits (UEFI on TCG).
-- [ ] **A VirtualBox guest in real mode cannot be patched** (SQC-ISO-10): the gdb stub's
+- [x] (1.46.0) **A VirtualBox guest in real mode cannot be patched** (SQC-ISO-10): the gdb stub's
   registers are unreadable there (`vbox_session._cpu`); long-mode guests work.
-- [ ] Small: `restore` with nothing kept answers `restored: []` without a reason; the UI's DUMP
+- [x] (1.46.0) Small: `restore` with nothing kept answers `restored: []` without a reason; the UI's DUMP
   PROGRAM error is titled "PROGRAM FAILED"; the `not_found` box's hint speaks of a missing file
   for "no session runs"; the API route drops the session's log lines.
 
 ### Behaviour to decide (owner)
-- [ ] **A workspace or patched copy anywhere inside a Steam library is refused** (the guard knows
+- [x] (1.46.0) **A workspace or patched copy anywhere inside a Steam library is refused** (the guard knows
   libraries, not games): a copy beside a Steam game in `steamapps\common` no longer works with a
   game path either (1.40.2 made both cases alike). Narrow it to "inside a Steam game"?
-- [ ] **A changed file an action acts on refuses the whole cleanup plan; a changed basis holds
+- [x] (1.46.0) **A changed file an action acts on refuses the whole cleanup plan; a changed basis holds
   back only that action.** Make the first per-action too?
-- [ ] **CLEANUP undo after its original left the trash**: when a "replace" cleanup's original is
+- [x] (1.46.0) **CLEANUP undo after its original left the trash**: when a "replace" cleanup's original is
   deleted from the trash, a later UNDO still removes the copy it made, so neither file is left.
 
 ### Defects
-- [ ] `viwo-data\games.json` collects the temp folders of test runs (a test or tool boots against
+- [x] (1.46.0) `viwo-data\games.json` collects the temp folders of test runs (a test or tool boots against
   the real register); with the stricter guard such stale entries matter more.
 - [x] (1.45.1) The server stalls during a carving extraction: `GET /api/jobs` took 4.7 to 9.2 s per call
   on the zip-bomb fixture, so JOBS froze and a cancel came too late. (Also a profiling item.)
-- [ ] The v1 routes answer `busy` with HTTP 200; doc 12.3 says 409.
-- [ ] CLI `analyze` into a folder with the user's own files writes `.analysis/` there; the server
+- [x] (1.46.0) The v1 routes answer `busy` with HTTP 200; doc 12.3 says 409.
+- [x] (1.46.0) CLI `analyze` into a folder with the user's own files writes `.analysis/` there; the server
   refuses it.
-- [ ] A relative `keystore` path in `[options.android]` resolves from the current folder, not the
+- [x] (1.46.0) A relative `keystore` path in `[options.android]` resolves from the current folder, not the
   ini's, unlike `[tools]`.
-- [ ] `core.convert` does not notice an extraction that decoded the file between plan and apply.
-- [ ] The server's own folders (`[server] workspace`, `merged`, `logs`, `temp`) are created at
+- [x] (1.46.0) `core.convert` does not notice an extraction that decoded the file between plan and apply.
+- [x] (1.46.0) The server's own folders (`[server] workspace`, `merged`, `logs`, `temp`) are created at
   startup without the game-folder guard.
 - [ ] A real Defold bundle whose encrypted resources are all stored uncompressed has nothing to
   verify a key against; such resources are refused by name.
-- [ ] Console: RPG Maker XP and VX Ace runs warn `rpgmv-builtin exported nothing`.
-- [ ] `SQC-SAFE-07`'s 1 GB kill by hand and the UI halves of several checks are not re-run.
+- [x] (1.46.0) Console: RPG Maker XP and VX Ace runs warn `rpgmv-builtin exported nothing`.
+- [ ] `SQC-SAFE-07`'s 1 GB kill by hand is not re-run. (The UI halves of the checks of files
+  01 to 10 were run at 1.46.0; files 11 to 22 are in progress.)
 
 ## E. Last (owner, 2026-12-02)
 - [x] (1.45.1) **Profile ViWo itself and optimise all operations**: measure time and memory per operation
   (boot, detection, survey, extraction stages, decode, repack, search, API routes, UI load) on the
   fixtures and the real game here, optimise where the time goes, report before and after.
 - Left open by the two profiling rounds (figures in `docs/HANDOFF.md`, "Speed"):
-  - [ ] A unique AOB signature reads its whole file several times (`patch_tools.signature`):
-    minutes on a multi-gigabyte archive (the interpreter is no longer held meanwhile).
-    `--signatures 0` skips it.
-  - [ ] Other plugins' writers still make a folder and look a name up per file, as the Doom
-    reader did until 1.45.2; their fixtures are too small to measure, a real game would show it.
+  - [x] (1.46.0) A content search read a large file once per signature: the hits of one file
+    are found in one pass, and a single signature reads its file at most once per start.
+  - [x] (1.46.0) Every unpacker paid 1.5 ms a member for its name and containment check
+    (`ws.Names`): asked once a folder now; the readers with the most members make a folder
+    once. Still open: the other readers call `mkdir` per member (67 µs each).
   - [ ] `viwo trace` and `viwo record` were not profiled: Frida and the sound package are not
     installed here for Python 3.10.
   - Not a defect: a command's start is 0.4 s (Python 0.09 s, ViWo's imports 0.3 s, the 33 plugin
     packages most of it); what is left of an extraction is the file system (files created and
     renamed by one writer), plus an antivirus's first read of each new file when one is on.
+
+## F. From the audit of 2026-12-03 (an independent Opus pass over the whole code)
+
+### Settled by the owner (2026-12-03), done at 1.46.0
+- The game-folder guard keeps one guarantee: the folder given to a run as its game is never
+  written. No list of games (`games.json`), no Steam, Epic or GOG checks, no patched copy
+  refused as a place, no "may be a game". ViWo's own dot-folders go into any folder named.
+
+### Left for the owner: refusals and gates with no option (README "Philosophy" 3 and 6)
+Each is said when it refuses; none depends on what a game is. Decide per line: keep, make it
+an option, or turn it into a warning.
+- [ ] `analysis` is a feature switch that is off by default, and its refusal carries the "you
+  are responsible for having the right" text (`core/analysis/__init__.py`, doc 6.5 calls it
+  "information, never a refusal"). The auditor's reading: point 3 allows one opt-in for
+  anti-cheat and online titles only. Put `analysis` in the default features?
+- [ ] The capture confirmation is asked once per game folder (and per patched copy), also when
+  there is no warning to show; README says "you confirm once". One remembered confirmation?
+- [ ] `capture` and the runtime agents need the executable inside the game folder: a launcher
+  or wrapper outside it cannot be started.
+- [ ] An extraction into a folder holding files ViWo did not write is refused even with
+  `--on-existing new` (which would write a sibling folder and never touch it).
+- [ ] `viwo unpack --out` needs a new or empty folder (a member named like a file already
+  there would overwrite it: `ws.Names` checks its own names only).
+- [ ] Moving, renaming and deleting (SORT, trash, a cleanup's apply and undo) need a ViWo
+  workspace; a folder of the user's own can be scanned but not cleaned without converting it,
+  and converting moves every file into groups. An option to clean a folder in place?
+- [ ] A drive root or the home folder is never converted into a workspace.
+- [ ] Conflicting mods are refused unless one declares `after`; no "apply in the order given".
+- [ ] Hard caps with no option: a search needle's length, `--context` 4096, the `refs` window.
+- [ ] The server refuses a `Host` it does not know (a hostname, a reverse proxy): no
+  allowed-hosts key.
+- [ ] `CONFORMANCE.md` rejects Special K for `hook.overlay` partly because it "works around
+  CAPCOM's copy protection": that reason is against README point 5 and the byproduct rule (the
+  licence screen it shows in the game is the other reason). Confirm or pin it.
+- Kept, as the owner's own engineering rules: secrets refused in the ini (given per run),
+  https-only checksummed downloads (`[tools]` points at anything installed by hand).
+
+### Docs the audit found stale
+- [ ] The coverage figures disagree and are both old (`CONFORMANCE.md` 17.5: 98.6 / 95.3 at
+  1.6.23; HANDOFF: 98.2 / 95.0 at 1.20.58). Measure again.
+- [ ] README "you confirm once" against doc 11.1 (once per game folder): see above.

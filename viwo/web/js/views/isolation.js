@@ -66,6 +66,9 @@ export function isolationPanel(tag) {
     h("div", { class: "row" }, act("deploy", "PATCH GUEST FILES"), act("restore", "RESTORE GUEST FILES")), el.out);
 }
 
+/** An action's name as its button says it (an error is titled after the button pressed). */
+const TITLES = { program: "DUMP PROGRAM", dump: "DUMP RAM", deploy: "PATCH GUEST FILES", restore: "RESTORE GUEST FILES" };
+
 async function listTiers() {
   try {
     const res = await api.isolationTiers();
@@ -111,7 +114,7 @@ async function session(action) {
   if (action === "locate" || action === "program") fill(el.out, h("p", { class: "dim" }, "Dumping the guest's RAM and reading it with Volatility; this takes a while on a large guest."));
   try {
     show(await api.isolate(body(action)));
-  } catch (err) { fill(el.out, errorBox(err, `${action.toUpperCase()} FAILED`)); }
+  } catch (err) { fill(el.out, errorBox(err, `${TITLES[action] || action.toUpperCase()} FAILED`, err.code === "not_found" && !err.hint ? "Check the path, or START a session first." : "")); }
 }
 
 function show(res) {

@@ -345,7 +345,8 @@ class LimitTests(Case):
         data = bytearray(pe64())
         data[0x680:0x6F8] = b"key\0" * 30
         found = refs.find(self.file(bytes(data)), {"text": "key"})
-        self.assertIn(f"the words occur more than {refs.STRINGS} times", found["warnings"][0])
+        said = f"the words occur more than {refs.STRINGS} times"  # beside "no capstone", if so
+        self.assertTrue(any(said in w for w in found["warnings"]), found["warnings"])
         self.assertEqual(len(found["unreferenced"]), refs.STRINGS)
 
 
@@ -400,9 +401,9 @@ class SurfaceTests(Case):
         other = self.root / "other"
         other.mkdir()
         (other / "theirs.txt").write_text("x")
-        got = references(SimpleNamespace(workspace=other), body)
-        self.assertIn("the results are not saved", got["warnings"][0])
-        self.assertNotIn("saved", got)
+        got = references(SimpleNamespace(workspace=other), body)  # the user's folder: theirs
+        self.assertEqual(Path(got["saved"]).parent, other / ".search")
+        self.assertEqual(sorted(p.name for p in other.iterdir()), [".search", "theirs.txt"])
 
 
 if __name__ == "__main__":

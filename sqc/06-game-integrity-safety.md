@@ -33,8 +33,9 @@ Expected: 1: `viwo: refused: the workspace (C:\sqc\renpy\game\out) is inside the
 (C:\sqc\renpy\game)`, hint `choose a location outside the game; ViWo never writes there`, exit 3,
 `out` not created. 2: `viwo: refused: the game folder (C:\sqc\renpy\game) is inside the workspace
 (C:\sqc\renpy)`, hint `choose a workspace that does not hold the game`, exit 3. 3: the error box
-`REFUSED FOR SAFETY` with `NEXT ViWo only writes into an empty folder or one it created, never
-into a game folder. Pick another folder.`
+`EXTRACTION FAILED // REFUSED` (`the workspace (...\renpy\game) is the game folder`, or
+`...\renpy\game has files and was not created by ViWo` when another game is extracted there);
+nothing is written into the game folder.
 
 ## SQC-SAFE-03 (P0) Hostile archive names are contained
 
@@ -63,8 +64,9 @@ Steps:
 
 Expected: 1: `viwo: refused: C:\sqc\_ws\mine has files and was not created by ViWo`, hint
 `choose an empty folder or a ViWo workspace`, exit 3, `keep.txt` alone in the folder. 2: `viwo:
-refused: the workspace (...\mine) holds files and is not a ViWo workspace: it may be a game
-folder; nothing is written into it`, exit 3. 3: the folder opens as `NOT CREATED BY VIWO`;
+refused: ...\mine is not a ViWo workspace: nothing in it is moved or deleted` (hint `extract a
+game into it first, or convert the folder into a workspace`), exit 3, and no `.sanitizer` is
+left there. 3: the folder opens as `NOT CREATED BY VIWO`;
 clearing answers `...\mine is not a ViWo workspace: nothing in it is moved or deleted` (hint
 `extract a game into it first, or open a workspace ViWo made`); nothing is deleted.
 
@@ -145,17 +147,21 @@ Expected:
   failure in the slot's warning, the rest goes on. A cap that could not be set is said (`no
   memory cap on this tool: <why>`).
 
-## SQC-SAFE-10 (P0) No workspace inside a game ViWo was given
+## SQC-SAFE-10 (P0) Only the run's own game is refused as a place
+
+Doc 3.1 (owner, 2026-12-03): ViWo guarantees that the folder given to a run as its game is
+never written, and judges no other place: it keeps no list of games and reads no store's marks.
 
 Steps:
-1. Extract `C:\sqc\doom\game` once (SQC-EXT-10): the game is remembered in `viwo-data\games.json`.
-2. `viwo extract C:\sqc\zip-basic\game --workspace C:\sqc\doom\game\out --on-existing replace`
-3. `viwo sanitize C:\sqc\doom\game --apply` and `viwo repack C:\sqc\_ws\zip --out C:\sqc\doom\game\copy`.
+1. Extract `C:\sqc\doom\game` once (SQC-EXT-10).
+2. `viwo extract C:\sqc\zip-basic\game --workspace C:\sqc\doom\game\out`
+3. `viwo extract C:\sqc\doom\game --workspace C:\sqc\doom\game\own`
+4. Look for `games.json` under `viwo-data\`.
 
-Expected: every one is refused with exit 3 (`the workspace (...\doom\game\out) is inside the game
-folder (C:\sqc\doom\game)`, hint naming `games.json`); nothing is created under
-`C:\sqc\doom\game` (doc 3.1: a game ViWo was given stays read-only, whichever game the run is
-about).
+Expected: 2 runs (exit 0): another game's folder is a place like any other, and nothing of
+`C:\sqc\doom\game` but the new `out\` is touched. 3 is refused with exit 3 (`the workspace
+(...\doom\game\own) is inside the game folder (C:\sqc\doom\game)`, hint `choose a location
+outside the game; ViWo never writes there`), `own` not created. 4: no such file is written.
 
 Cleanup: delete `C:\sqc\doom\game\out` if it was created.
 
@@ -164,12 +170,12 @@ Cleanup: delete `C:\sqc\doom\game\out` if it was created.
 | ID | Result | Notes | Tester | Date |
 |----|--------|-------|--------|------|
 | SQC-SAFE-01 | PASS (capture part NOT RUN) | version: 1.36.0+search+apk (unreleased). Python snapshot (sha256 + mtime_ns) around every extraction, survey and repack of 04, 05, 09: unchanged every time (renpy, roundtrip, the 9 new-engine fixtures, freedoom). SQC-CAP-02 belongs to the other half | agent | 2026-11-23 |
-| SQC-SAFE-02 | PASS 1-2; NOT RUN 3 | both refusals as written, exit 3, `out` not created | agent | 2026-11-23 |
+| SQC-SAFE-02 | PASS | 1.46.0. Step 3 (headless Edge): `SWITCH` > `OPEN` on `renpy\game` is accepted with the toast `Not created by ViWo: ...`; RUN EXTRACTION then shows `EXTRACTION FAILED // REFUSED FOR SAFETY`, `...\renpy\game has files and was not created by ViWo`, hint, `1.46.0 ViWo only writes into an empty folder or one it created. Use SWITCH ...` (check text corrected to it), `code: refused`; the game folder unchanged (sha256 + mtime, no new file). Steps 1-2 (2026-11-23): both refusals, exit 3 At 1.46.0 the box is titled `REFUSED` (the title lost `FOR SAFETY`); steps 1-2 re-run by the CLI: both refused, exit 3, as written. | agent | 2026-12-02 |
 | SQC-SAFE-03 | PASS | the four warnings; 12 files, names as listed; nothing outside; `C:\drive-abs.txt` and `C:\abs-root.txt` absent | agent | 2026-11-23 |
-| SQC-SAFE-04 | PASS 1-3 (step 3 through the API) | 1: refused exit 3, only `keep.txt`. 2: refused exit 3. 3: `owned: false`; clear-trash refused with the message; `keep.txt` alone | agent | 2026-11-23 |
+| SQC-SAFE-04 | PASS CLI; NOT RUN step 3 again | 1.46.0. Steps 1-2 by the CLI: 1 `refused: ...\mine has files and was not created by ViWo`, exit 3, `keep.txt` alone; 2 `refused: ...\mine is not a ViWo workspace: nothing in it is moved or deleted`, exit 3, `keep.txt` alone (no `.sanitizer`). Step 3 (UI) was PASS at 1.45.2 and is not re-run on this version | agent | 2026-12-03 |
 | SQC-SAFE-05 | PASS | 52.7 s; peak private 27 MB, working set 1063 MB (mapped pages); zeros.bin 1,073,741,824 bytes; `Scanning zeros.bin (1024 MB)`; exit 0 | agent | 2026-11-23 |
-| SQC-SAFE-06 | PASS 1-2; PASS 3 through the API (the box NOT RUN in a browser) | version: 1.40.2. Lock file present during the zip-bomb run. 1, 2 and `--undo`: `viwo: busy: ... locked by another ViWo process, which still runs`, hint naming `...\busy\.extraction_metadata\lock`, exit 1; plain `viwo sanitize` ran (exit 0). 3: `/api/sanitizer/plan` succeeded; `/api/sanitizer/apply`, `/undo`, `/api/clear-trash`, `/api/trash` answered `code: busy` with that hint; the extraction still ran | agent | 2026-12-02 |
+| SQC-SAFE-06 | PASS | 1.46.0. Step 3 in headless Edge: a copy of `dirty-workspace\ws` locked by a CLI `viwo sanitize --recipe phase3-video --apply` transcoding a 90 s 1080p AVI (a zip-bomb `--on-existing replace` run empties the workspace first, so SCAN found nothing to apply): SCAN listed the findings (`6 SELECTED`); `APPLY SELECTED (6)` showed `NOT APPLIED // WORKSPACE BUSY`, `workspace ...\busy is locked by another ViWo process, which still runs`, `HINT: wait for it to finish; the lock is ...\busy\.extraction_metadata\lock`, `Open JOBS →`, `code: busy`; toast `Cleanup not applied: ...`; nothing moved. Earlier (1.40.2): Lock file present during the zip-bomb run. 1, 2 and `--undo`: `viwo: busy: ... locked by another ViWo process, which still runs`, hint naming `...\busy\.extraction_metadata\lock`, exit 1; plain `viwo sanitize` ran (exit 0). 3: `/api/sanitizer/plan` succeeded; `/api/sanitizer/apply`, `/undo`, `/api/clear-trash`, `/api/trash` answered `code: busy` with that hint; the extraction still ran | agent | 2026-12-02 |
 | SQC-SAFE-07 | PASS (unit level) | 1.40.3: a staging folder whose owner process is gone is removed by the next extraction, with `Removed the staging folder a stopped run left: <name> (<n> MB)` (`tests/test_staging.py`: a real extraction after a planted dead-owner folder); the 1 GB zip-bomb kill by hand not re-run | agent | 2026-12-02 |
 | SQC-SAFE-08 | PASS | no hit for the Unreal key or `ab`x32 in any record, provenance or `viwo-data` file; `<secret>` in the records | agent | 2026-11-23 |
 | SQC-SAFE-09 | PASS 1-2; NOT RUN 3-4 | 1: `[CLI] memory ceiling for ViWo's own process: 15.8 GB (50 % of the machine)`; the log holds `[SERVER] memory ceiling ...` at each start; plain `info` prints none. 2: `[CLI] memory ceiling off ([startup] memory_limit = 0)`. 3-4: games not installed | agent | 2026-11-23 |
-| SQC-SAFE-10 | PASS | version: 1.40.2. Fixtures in a scratch folder, `doom\game` and `zip-basic\game` extracted first (both in games.json). 2: `refused: the workspace (...\doom\game\out) is inside the game folder (...\doom\game)`, hint naming games.json, exit 3. 3: sanitize `refused: the workspace (...\doom\game) is the game folder`, exit 3; repack (one edit) `refused: the patched copy (...\doom\game\copy) is inside the game folder`, exit 3. `doom\game` holds its three WADs only. Through the API (`viwo serve`): extract into an active workspace inside the game, `/api/repack` into `doom\game\copy` and `/api/workspace/adopt` of the game all `refused`. Still allowed: repack into a free folder and again into that same patched copy (also after it was extracted, so remembered), extract into a free workspace | agent | 2026-12-02 |
+| SQC-SAFE-10 | PASS | 1.46.0. Rewritten for the owner's decision of 2026-12-03 and run by the CLI on fixtures in a scratch folder: 2 exit 0, `Groups : ogg 1, png 2, txt 1, zip 1`, only `out\` new under `doom\game`; 3 exit 3 `refused: the workspace (...\doom\game\own) is inside the game folder`, `own` not created; 4 no `games.json` anywhere under the scratch home | agent | 2026-12-03 |

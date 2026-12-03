@@ -65,4 +65,8 @@ def restore(session, where: Path, guest: dict, log) -> dict:
     for rel in files:
         session.put_file(guest_path(guest_dir, rel), (originals / rel).read_bytes(), creds)
         log(f"Put the original {rel} back into the guest", "info")
+    if not files:  # never an empty answer without its reason
+        note = "no original is kept: nothing was patched inside this guest since its start"
+        log(note, "warn")
+        return {"restored": files, "note": note}
     return {"restored": files}

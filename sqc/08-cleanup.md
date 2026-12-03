@@ -54,22 +54,24 @@ png/copy.png)`...), then `7 finding(s) in 8 file(s), plan <id> (phase1-safe)`; n
 for a rename, `basis` for a duplicate: `["png/copy.png"]`), `warnings`, `total`, `offset`,
 `limit`.
 
-## SQC-CLEAN-03 (P1) A stale plan: refused, or its actions held back
+## SQC-CLEAN-03 (P1) A file changed since the scan: its action is held back
 
 Steps:
 1. Plan (UI `SCAN` or `POST /api/sanitizer/plan`); change a file the plan acts on
-   (`Set-Content <ws>\txt\empty.txt "now it has content"`); `APPLY SELECTED` with that plan.
+   (`Set-Content <ws>\txt\empty.txt "now it has content"`); `APPLY SELECTED` with that plan;
+   then undo.
 2. Plan again; change the file the duplicates are measured against (`png\copy.png`, append one
    byte); apply that plan (every finding ticked); then undo.
 
-Expected: 1: `plan is stale: txt/empty.txt changed; scan again` (error box `CHECK YOUR INPUT`),
-nothing is moved; `SCAN AGAIN` then works. 2: the two duplicates are no longer duplicates and
-are not trashed; the other actions apply. API: `applied 3`, `trashed 2`, `skipped` holds
-`jpg/photo.jpg: trash not applied: png/copy.png changed since the scan (same bytes as
-png/copy.png); scan again` and the same line for `png/ok.png`; both files stay. UI: the toast
-says `2 not applied: a file they rest on changed, scan again`; `LAST CLEANUP` shows `APPLIED 3`,
-`NOT APPLIED 2` and both lines in the `NOT APPLIED` box; the two rows stay unapplied in
-`FINDINGS`. The undo restores the 3 (`restored 3`, `notRestored []`).
+Expected: 1: the action on the changed file is not applied and the others are: API `applied 5`,
+`trashed 4`, `skipped` holds `txt/empty.txt: trash not applied: txt/empty.txt changed since the
+scan (empty file); scan again`; the file keeps its new content; undo `restored 5`. 2: the two
+duplicates are no longer duplicates and are not trashed; the other actions apply. API: `applied
+3`, `trashed 2`, `skipped` holds `jpg/photo.jpg: trash not applied: png/copy.png changed since
+the scan (same bytes as png/copy.png); scan again` and the same line for `png/ok.png`; both
+files stay. UI: the toast says `N not applied: a file changed since the scan, scan again`;
+`LAST CLEANUP` shows `NOT APPLIED N` and each line in the `NOT APPLIED` box; the rows stay
+unapplied in `FINDINGS`. The undo restores what was applied (`notRestored []`).
 
 ## SQC-CLEAN-04 (P1) Health findings are never applied
 
@@ -95,13 +97,14 @@ Expected: the first undo restores what it can and names the rest (`restored 5`, 
 file again. A token whose journal was fully undone answers `viwo: not_found: nothing to undo for
 <id>` (exit 1).
 
-## SQC-CLEAN-07 (P1) A folder ViWo did not make is refused
+## SQC-CLEAN-07 (P1) A folder ViWo did not make: scanned, never moved in
 
-Steps: `viwo sanitize C:\sqc\_ws\mine` (the folder of SQC-SAFE-04).
+Steps: `viwo sanitize C:\sqc\_ws\mine` (the folder of SQC-SAFE-04), then the same with
+`--apply`.
 
-Expected: `refused: the workspace (...\mine) holds files and is not a ViWo workspace: it may be a
-game folder; nothing is written into it`, hint `without the game's path ViWo cannot tell a game
-from your files: ...`, exit 3.
+Expected: the plan runs (exit 0) and is saved in `.sanitizer\` there, ViWo's own folder; with
+`--apply`: `refused: ...\mine is not a ViWo workspace: nothing in it is moved or deleted`, hint
+`extract a game into it first, or convert the folder into a workspace`, exit 3, nothing moved.
 
 ## SQC-CLEAN-08 (P1) Phases 2 and 3 with the pinned ffmpeg
 
@@ -130,11 +133,11 @@ Expected:
 
 | ID | Result | Notes | Tester | Date |
 |----|--------|-------|--------|------|
-| SQC-CLEAN-01 | PASS API; NOT RUN UI | version: 1.36.0+search+apk (unreleased). Plan `scanned 8`, `total 7`; apply without duplicates `applied 4`, `trashed 3`; undo `restored 4` | agent | 2026-11-23 |
+| SQC-CLEAN-01 | PASS API + UI | 1.46.0. Headless Edge: recipe `Safe cleanup` `LOSSLESS` (`phase 1 · 6 rule(s)`), the strip `NOTHING IS DELETED`; `SCANNING…` during the scan; `EMPTY FILES 1`, `ENGINE / OS JUNK 2`, `WRONG EXTENSION 1` (`jpg/other.jpg is really .png → other.png`), `EXACT DUPLICATES 2` (`same bytes as png/copy.png`), `HEALTH 1` `REPORT ONLY` without a box; `SCANNED 8`, `FINDINGS 7`, `SELECTED 6`; `WHAT EACH RULE DOES` present. Duplicates unticked, apply: `LAST CLEANUP` `UNDO AVAILABLE`, `APPLIED 4`, `TO TRASH 3`, `RENAMED 1`, `jpg\other.png`, `.trash\items\db\Thumbs.db`, duplicates in place; UNDO `4 file(s) back`; rescan `FINDINGS 7`. API (2026-11-23) as written | agent | 2026-12-02 |
 | SQC-CLEAN-02 | PASS | 7 findings; `Applied 6 action(s); undo with --undo 20261123-095404-4dcada`; `Restored 6 file(s), removed 0 made`; JSON keys as written | agent | 2026-11-23 |
-| SQC-CLEAN-03 | PASS API; NOT RUN UI | version: 1.40.2. Through the HTTP API of `viwo serve`: 1: `plan is stale: txt/empty.txt changed; scan again`, no `.trash`. 2: plan `total 6`, both duplicates with `basis ["png/copy.png"]`; after one byte appended to `png/copy.png`: `applied 3`, `trashed 2`, `failed []`, `skipped` the two `... trash not applied: png/copy.png changed since the scan (same bytes as png/copy.png); scan again` lines; `photo.jpg` and `ok.png` in place; undo `restored 3`, `notRestored []` | agent | 2026-12-02 |
-| SQC-CLEAN-04 | PASS API; NOT RUN UI | every index accepted: `applied 6`, `cut.png` in place | agent | 2026-11-23 |
-| SQC-CLEAN-05 | PASS CLI; NOT RUN UI | `0 finding(s) in 5 file(s)`; `0 finding(s) in 0 file(s)` | agent | 2026-11-23 |
+| SQC-CLEAN-03 | PASS core; NOT RUN UI | 1.46.0. Rewritten: a changed file now holds back its own action, the plan is no longer refused. On the `dirty-workspace` fixture through `core.sanitizer` (what the API runs): 1 `applied 5`, `trashed 4`, `skipped ['txt/empty.txt: trash not applied: txt/empty.txt changed since the scan (empty file); scan again']`, the file kept its new content, undo `restored 5`; 2 `applied 3`, `trashed 2`, the two `... png/copy.png changed since the scan ...` lines, undo `restored 3`, `notRestored []`. The UI's new wording is not re-run in a browser | agent | 2026-12-03 |
+| SQC-CLEAN-04 | PASS API + UI | 1.46.0. UI: `HEALTH` `REPORT ONLY`, `png/cut.png` without a checkbox; every box ticked: `APPLY SELECTED (6)`, `6 file(s) moved, renamed or copied`, `cut.png` in place. API (2026-11-23): `applied 6` | agent | 2026-12-02 |
+| SQC-CLEAN-05 | PASS CLI + UI | 1.46.0. UI: fresh `zip-basic` workspace `WORKSPACE IS CLEAN` (`5 files scanned. Nothing to clean.`), APPLY disabled; empty marked workspace `WORKSPACE EMPTY` with `GO TO EXTRACT`, before and after SCAN, no toast. CLI (2026-11-23) as written | agent | 2026-12-02 |
 | SQC-CLEAN-06 | PASS | `restored 5`, `notRestored [".trash/items/db/Thumbs.db"]`; again: `restored 0`, the same `notRestored`; a fully undone CLI token: `not_found: nothing to undo for <id>`, exit 1 | agent | 2026-11-23 |
-| SQC-CLEAN-07 | PASS | refused, exit 3, the message and hint | agent | 2026-11-23 |
+| SQC-CLEAN-07 | PASS | 1.46.0. Rewritten for the decision of 2026-12-03. CLI: the plan `0 finding(s) in 0 file(s), plan <id> (phase1-safe)`, exit 0, `.sanitizer` beside `keep.txt`; `--apply` on a fresh copy of the folder: refused as written, exit 3, `keep.txt` alone | agent | 2026-12-03 |
 | SQC-CLEAN-08 | PASS | pinned ffmpeg 6.1.1 through `real-tools.ini`: `ogg/tone.ogg` opus, `mp4/clip.mp4` h264; renumber and its undo; the stub conversions said per file (`Applied 0 action(s)` + 3 warnings) | agent | 2026-11-23 |

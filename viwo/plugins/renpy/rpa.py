@@ -95,10 +95,9 @@ class RpaSafe(Unarchiver):
     @staticmethod
     def _write(fh, names: ws.Names, name: str, chunks) -> str:
         """ "ok", "short" (written, but the archive ended early) or "unsafe" (skipped)."""
-        target = names.target(name)
+        target = names.place(name)
         if target is None:
             return "unsafe"
-        target.parent.mkdir(parents=True, exist_ok=True)
         whole = True
         with open(target, "wb") as out:
             for offset, length, prefix in chunks:

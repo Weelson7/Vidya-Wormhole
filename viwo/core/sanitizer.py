@@ -18,9 +18,8 @@ from viwo.contracts.errors import ViwoError
 from viwo.contracts.sanitizer import WRITES
 
 from .curation import trash
-from .pipeline.guard import guarded
-from .sanitizer_check import SEEN, hold_back, refuse_stale, remember
-from .sanitizer_journal import JOURNAL, move, plan_id_of, record, undo, ws_file
+from .sanitizer_check import SEEN, hold_back, remember
+from .sanitizer_journal import JOURNAL, move, ours, plan_id_of, record, undo, ws_file
 from .sanitizer_rules import BatchRule, RuleContext, collect_rules, contained, rule_ids, sniff
 from .steps import Step
 from .workspace import write_atomic
@@ -80,8 +79,7 @@ def _asset_files(workspace: Path, under: Path) -> list[Path]:
 
 def plan(workspace: Path, sink=None, cancel=None, **opts) -> dict:
     """opts: rules (providers), recipe id, path (sub-folder), offset/limit (paging). The plan
-    is saved in the workspace: a folder that may be a game is refused (guard.guarded)."""
-    workspace = guarded(None, workspace)
+    is saved under the folder scanned (`.sanitizer/`, ViWo's own): any folder is scanned."""
     opts["recipe"] = opts.get("recipe") or SAFE
     rules = _recipe_rules(opts["recipe"], opts.get("rules") or collect_rules())
     under = contained(workspace, str(opts.get("path") or ""))
@@ -168,13 +166,15 @@ def _write(workspace: Path, finding: dict, rule, ctx: RuleContext, journal: list
     if not made:
         raise OSError(f"{finding['rule']} wrote nothing")
     if finding["action"] == "replace":
+        for copy in made:  # undo removes a copy only when the original it stands for is back
+            copy["for"] = finding["path"]
         journal.append([_act(workspace, finding), finding["path"]])
     return [m["made"] for m in made]
 
 
 def _chosen(workspace: Path, findings: list[dict], accept) -> list[dict]:
-    """The accepted findings of a plan, refused when a file they act on changed since the
-    scan. "all-safe" is every finding that is not lossy; "all" every one; else indexes."""
+    """The accepted findings of a plan: "all-safe" is every finding that is not lossy, "all"
+    every one, else indexes."""
     try:
         if accept in ("all-safe", "all"):
             picked = [i for i, f in enumerate(findings) if accept == "all" or not f.get("lossy")]
@@ -182,20 +182,18 @@ def _chosen(workspace: Path, findings: list[dict], accept) -> list[dict]:
             picked = sorted({int(i) for i in accept})
     except (TypeError, ValueError):
         raise ViwoError("invalid_request", "accept must be 'all-safe', 'all' or a list of indexes")
-    chosen = [findings[i] for i in picked if 0 <= i < len(findings)]
-    refuse_stale(workspace, chosen)
-    return chosen
+    return [findings[i] for i in picked if 0 <= i < len(findings)]
 
 
 def apply(workspace: Path, plan_id: str, accept="all-safe", sink=None, cancel=None, rules=None):
     """`rules`: the providers whose `fix` writes files (phases 2-3); trash and rename need none."""
-    workspace = guarded(None, workspace)  # it moves files: never in a folder that may be a game
+    workspace = ours(workspace)  # it moves files: in a ViWo workspace only
     plan_id = plan_id_of(plan_id)
     path = workspace / ROOT / "plans" / f"{plan_id}.json"
     if not path.is_file():
         raise ViwoError("not_found", f"no sanitizer plan {plan_id}")
     chosen = _chosen(workspace, json.loads(path.read_text(encoding="utf-8"))["findings"], accept)
-    chosen, held = hold_back(workspace, chosen, sink)  # a basis changed: said, the rest apply
+    chosen, held = hold_back(workspace, chosen, sink)  # a file changed: said, the rest apply
     journal, failed, converted = [], [], []
     by_id, cache = {r.rule_id: r for r in rules or ()}, workspace / ROOT / "cache" / plan_id
     step = Step(sink, "apply", "Applying actions:", len(chosen))
@@ -204,7 +202,7 @@ def apply(workspace: Path, plan_id: str, accept="all-safe", sink=None, cancel=No
             step.tick(cancel)
             try:
                 if finding["action"] in WRITES:
-                    ctx = RuleContext(workspace, cancel, sink, cache / str(n))
+                    ctx = RuleContext(workspace, cancel, sink, cache / str(n), step)
                     made = _write(workspace, finding, by_id.get(finding["rule"]), ctx, journal)
                     converted.append({"path": finding["path"], "made": made} | _what(finding))
                 elif finding["action"] in ("trash", "rename"):

@@ -46,14 +46,18 @@ class OverwatchTests(unittest.TestCase):
                 ini + f"[tools]\ndatatool = {tool}\n[options.overwatch]\nmodes = extract-maps\n",
             )
             before = tree_hashes(game)
+            said: list = []
             auto = extract(
                 rt,
                 ExtractionRequest(str(game), str(root / "a")),
                 "j",
-                lambda e: None,
+                said.append,
                 CancelToken(),
             )
             self.assertIn("overwatch", [r.plugin_id for r in auto.runs])
+            skipped = [e.message for e in said if e.message.startswith("Not copied raw")]
+            self.assertEqual(len(skipped), 1, [e.message for e in said])  # never silent
+            self.assertIn("'data'", skipped[0])
             single = ExtractionRequest(
                 str(game), str(root / "b"), mode=ExtractionMode.SINGLE, plugins=("overwatch",)
             )

@@ -65,6 +65,12 @@ class ColdGuestTests(unittest.TestCase):
         )
         self.assertEqual(coldguest.guest_path("/opt/g", "bin/a"), "/opt/g/bin/a")
 
+    def test_a_restore_with_nothing_kept_says_so(self) -> None:
+        back = coldguest.restore(Files({}), self.where, self.guest, self._log)
+        self.assertEqual(back["restored"], [])
+        self.assertIn("no original is kept", back["note"])
+        self.assertEqual(self.lines, [back["note"]])
+
     def test_deploy_patches_the_guests_own_file_and_restore_puts_it_back(self) -> None:
         guest = Files({"C:\\Games\\G\\bin\\Game.exe": GAME})
         done = coldguest.deploy(self.rt, guest, self.where, SET, self.guest, self._log)
@@ -74,7 +80,7 @@ class ColdGuestTests(unittest.TestCase):
         again = coldguest.deploy(self.rt, guest, self.where, SET, self.guest, self._log)
         self.assertEqual(again["results"][0]["status"], "already")  # the original stays the first
         back = coldguest.restore(guest, self.where, self.guest, self._log)
-        self.assertEqual(back["restored"], ["bin/Game.exe"])
+        self.assertEqual(back, {"restored": ["bin/Game.exe"]})
         self.assertEqual(guest.files["C:\\Games\\G\\bin\\Game.exe"], GAME)
 
     def test_a_set_that_does_not_plan_clean_writes_nothing(self) -> None:

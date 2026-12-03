@@ -29,8 +29,9 @@ or when a feature that needs them is turned on (doc 6.4).
 
 - `viwo install ID...`, `viwo install --all` (everything missing that can be installed),
   `viwo install --game SLUG [--game-version V]` (what an index entry needs, doc 13 and
-  `docs/indexes.md`), SYSTEM (INSTALL, INSTALL ALL MISSING), and the startup preflight when
-  `auto_install = on` (the default; never `on_demand` entries).
+  `docs/indexes.md`), SYSTEM (INSTALL, INSTALL ALL MISSING: `POST /api/preflight {install:
+  true}`, the user's own request, whatever `auto_install` says; RE-CHECK follows the ini), and
+  the startup preflight when `auto_install = on` (the default; never `on_demand` entries).
 - Download over HTTPS with `User-Agent: ViWo/<version>`, checked against the pinned size and
   sha256 before use; a mismatch is refused (`refused: checksum mismatch`) and nothing lands.
   A link that drops is picked up where it stopped (a Range request; from the start when the

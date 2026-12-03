@@ -8,13 +8,16 @@ Flags (-o overwrite, -Y yes to prompts) follow the QuickBMS documentation.
 
 from pathlib import Path
 
-from viwo.contracts.plugin import EnginePlugin, GameProbe, PluginManifest
+from viwo.contracts.plugin import EnginePlugin, GameProbe, PluginManifest, PluginOption
 from viwo.contracts.slots import Match, SlotDefinition, Unarchiver
 from viwo.contracts.types import DependencySpec, DetectionResult, Outcome, OutcomeKind
 from viwo.contracts.workspace import count_files
 
 QUICKBMS = DependencySpec.of("quickbms")
-MANIFEST = PluginManifest("quickbms", "QuickBMS scripts", "0.1.0", engine_type="any", priority=-50)
+SCRIPTS = PluginOption("scripts", "Folder of .bms scripts (empty: the pinned ones)", "path")
+MANIFEST = PluginManifest(
+    "quickbms", "QuickBMS scripts", "0.1.0", engine_type="any", priority=-50, options=(SCRIPTS,)
+)
 
 
 class ScriptTable:

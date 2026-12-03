@@ -1,24 +1,19 @@
-"""L3: the game folder is read-only, structurally (doc 3.1 PREPARE, doc 18 COPY).
+"""L3: the game folder is read-only, structurally (doc 3.1 PREPARE, doc 18 COPY), and that is
+the guard's whole reach (owner, 2026-12-03: README "Philosophy" 3 and 6).
 
 Properties, over random game layouts and random markers on the game folder (a patched copy
 copied over the install carries `.viwo-patched/`, a stray `.viwo-workspace` may be there too):
 
 1. `guard.guarded(game, folder)` refuses exactly the folders that are the game, lie inside it
    or hold it; ViWo's temp folder may hold it. No marker on either folder changes the answer.
-2. `guard.guarded(None, folder)` (a run on a process id: no game to compare with) refuses a
-   patched copy and a folder of files that is no ViWo workspace; an empty folder, a missing
-   one and a ViWo workspace pass.
-3. Without a game path the guard still knows the games ViWo was given (each `guarded(game,
-   ...)` remembers its game) and store installs by their marks: `guarded(None, folder)` and
-   `outside_games(folder)` refuse exactly the folders that are such a game, lie in one (new
-   ones included) or hold one, whatever marker the folder carries.
-4. Every CLI command that takes a game and a folder it writes (workspace, --out, --copy), run
+2. Nothing else is refused for what it may be: with or without a game, a folder in a Steam
+   library, in an Epic or GOG install, in a patched copy, in a game an earlier run was given,
+   or holding files of the user's own, is handed back. ViWo keeps no list of games.
+3. Every CLI command that takes a game and a folder it writes (workspace, --out, --copy), run
    with that folder = the game, a folder inside it (new or existing) or the folder holding it,
    exits `refused` (3), says why, and leaves the game's tree byte-identical, its folders too.
-5. The commands that take no game (dump, trace, hook, profile, record, sanitize, unpack --out,
-   diff --out), run on the game folder itself, exit `refused` and leave it identical, whatever
-   the patched marker; once ViWo was given the game, also on a new folder inside it, on the
-   folder above it and on the game carrying a ViWo workspace marker.
+4. The same commands run for one game into a folder beside or inside ANOTHER game are not
+   refused; a cleanup plan reads any folder, and only moving its files needs a ViWo workspace.
 """
 
 from __future__ import annotations
@@ -37,8 +32,7 @@ from viwo import cli
 from viwo.cli import EXIT
 from viwo.contracts import ViwoError
 from viwo.contracts import workspace as ws
-from viwo.core.pipeline import guard
-from viwo.core.pipeline.guard import PATCHED, guarded, outside_games
+from viwo.core.pipeline.guard import PATCHED, guarded
 
 INI = "[startup]\nfeatures = extraction, capture, analysis\n[plugins]\ngeneric = on\n"
 
@@ -149,90 +143,39 @@ class GuardPropertyTests(unittest.TestCase):
                     else:
                         self.assertEqual(guarded(game, folder, temp=root), folder)
 
-    def test_without_a_game_a_folder_that_may_be_one_is_refused(self) -> None:
+    def test_no_place_is_refused_for_what_it_may_be(self) -> None:
         rng = random.Random(43)
         with tempfile.TemporaryDirectory() as tmp:
-            for i in range(30):
-                folder = Path(tmp) / f"f{i}"
-                files, patched, owned = (rng.random() < 0.5 for _ in range(3))
-                if files or patched or owned or rng.random() < 0.5:
-                    folder.mkdir()
-                if files:
-                    (folder / rng.choice(["a.bin", "data"])).mkdir(exist_ok=True)
-                if patched:
-                    (folder / PATCHED).mkdir()
-                if owned:
-                    (folder / ws.MARKER).write_text("")
-                if rng.random() < 0.5 and folder.is_dir():
-                    (folder / ".runtime").mkdir()  # ViWo's own dot-folders are no files
-                with self.subTest(files=files, patched=patched, owned=owned):
-                    if patched or (files and not owned):
-                        with self.assertRaises(ViwoError) as err:
-                            guarded(None, folder)
-                        self.assertEqual(err.exception.code, "refused")
-                        hint = "empty folder or a ViWo workspace" if not patched else "outside"
-                        self.assertIn(hint, err.exception.hint)
-                    else:
-                        self.assertEqual(guarded(None, folder), folder)
-
-    def test_without_a_game_the_games_it_knows_are_refused(self) -> None:
-        rng = random.Random(59)
-        with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            register = mock.patch.object(guard, "REGISTER", [root / "games.json"])
-            register.start()
-            self.addCleanup(register.stop)
-            known = []
-            for i in range(6):  # games ViWo was given: each run with a game remembers it
-                game = root / f"lib{i % 2}" / f"G{i}" / rng.choice(["", "inner"])
-                game.mkdir(parents=True, exist_ok=True)
-                guarded(game, root / "elsewhere" / f"w{i}")
-                known.append(game.resolve())
-            installs = [root / "steamapps" / "common" / "S", root / "gog", root / "epic"]
-            for at, mark in zip(installs, ("", "goggame-1207.info", ".egstore")):
-                at.mkdir(parents=True)
-                if mark:
-                    (at / mark).mkdir()
-            (root / "copy" / PATCHED).mkdir(parents=True)
-            places = [*known, *installs, root / "copy", root / "lib0", root / "free"]
-            for i in range(60):
-                base = rng.choice(places)
+            game = root / "own" / "Game"
+            game.mkdir(parents=True)
+            places = {
+                "a Steam game": root / "SteamLibrary" / "steamapps" / "common" / "Portal",
+                "a Steam library": root / "SteamLibrary" / "steamapps" / "workshop",
+                "an Epic install": root / "epic" / "Game",
+                "a GOG install": root / "gog" / "Game",
+                "a patched copy": root / "copy",
+                "an earlier game": root / "lib" / "Earlier",
+                "the user's files": root / "mine",
+            }
+            for at in places.values():
+                (at / "data").mkdir(parents=True)
+                (at / "data" / "file.bin").write_bytes(b"x")
+            manifest = '"AppState"\n{\n\t"installdir"\t\t"Portal"\n}\n'
+            (root / "SteamLibrary" / "steamapps" / "appmanifest_400.acf").write_text(manifest)
+            (places["an Epic install"] / ".egstore").mkdir()
+            (places["a GOG install"] / "goggame-1207.info").write_text("{}")
+            (places["a patched copy"] / PATCHED).mkdir()
+            guarded(places["an earlier game"], root / "elsewhere")  # a run was given it
+            for _ in range(80):
+                what = rng.choice(sorted(places))
                 down = Path(*(f"n{rng.randrange(2)}" for _ in range(rng.randint(0, 2))))
-                folder = base / down
-                if rng.random() < 0.3 and folder.parent.is_dir():
-                    folder.mkdir(exist_ok=True)
-                    (folder / ws.MARKER).write_text("")  # a marker changes nothing
-                f = folder.resolve()
-                bad = any(g == f or g in f.parents or f in g.parents for g in known)
-                bad = bad or base in (*installs, root / "copy")  # an install or a patched copy
-                files = any(not ws.is_reserved(p.name) for p in _entries(folder))
-                strange = files and not ws.has_marker(folder)  # may be a game: _unowned
-                with self.subTest(folder=folder):
-                    for check, refused in (
-                        (lambda: outside_games(folder), bad),
-                        (lambda: guarded(None, folder), bad or strange),
-                    ):
-                        if not refused:
-                            self.assertEqual(check(), folder)
-                            continue
-                        with self.assertRaises(ViwoError) as err:
-                            check()
-                        self.assertEqual(err.exception.code, "refused")
-                        self.assertTrue(err.exception.hint)
-
-    def test_a_register_that_cannot_be_written_is_said(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            blocked = Path(tmp) / "games.json"
-            blocked.mkdir()  # a folder where the register goes: it cannot be written
-            with (
-                mock.patch.object(guard, "REGISTER", [blocked]),
-                self.assertLogs("viwo.guard", "WARNING") as said,
-            ):
-                guarded(Path(tmp) / "g", Path(tmp) / "w")
-            self.assertIn("could not be remembered", said.output[0])
-            (Path(tmp) / "bad.json").write_text("{not json")
-            with mock.patch.object(guard, "REGISTER", [Path(tmp) / "bad.json"]):
-                self.assertEqual(guard.known_games(), [])
+                folder = places[what] / rng.choice(["", "data"]) / down
+                label = rng.choice(["workspace", "patched copy", "output folder"])
+                with self.subTest(what=what, folder=folder):
+                    self.assertEqual(guarded(game, folder, label, temp=root), folder)
+                    self.assertEqual(guarded(None, folder, label), folder)
+            self.assertFalse(list(root.rglob("games.json")))  # no list of games is kept
 
 
 def _entries(folder: Path) -> list[Path]:
@@ -279,28 +222,48 @@ class CommandMatrixTests(unittest.TestCase):
                 for folder in folders:
                     self._refused(name, argv, folder, game.parent)
 
-    def test_every_command_without_a_game_refuses_the_game_folder_itself(self) -> None:
+    def test_a_run_for_one_game_writes_beside_and_inside_another(self) -> None:
+        """What the removed checks refused: a workspace in a game an earlier run was given, a
+        patched copy beside the games of a Steam library whose manifest names the game."""
         rng = random.Random(53)
-        for marks in (set(), {"patched"}, {"patched", "workspace"}):
-            root = self.root / f"m{len(marks)}"
-            game = _game(root, rng, marks)
-            for name, argv in _without_game(_inputs(root, game)).items():
-                self._refused(name, argv, game, game.parent)
-
-    def test_once_given_the_game_commands_without_one_refuse_around_it(self) -> None:
-        rng = random.Random(61)
-        root = self.root / "known"
-        game = _game(root, rng, {"workspace"})  # a game carrying a ViWo workspace marker
+        root = self.root / "two"
+        other = _game(root / "a", rng, set())
+        steam = root / "SteamLibrary" / "steamapps"
+        game = _game(steam, rng, set())  # steamapps/lib/Game
+        (steam / "appmanifest_7.acf").write_text('"installdir"\t\t"Game"\n')
         given = _inputs(root, game)
-        guarded(game, root / "fine")  # what any run with the game does: it is remembered
-        (game.parent / ws.MARKER).write_text("")  # the folder above, marked as a workspace
-        inner = game / "data" / "ws"  # a ViWo workspace inside the game
-        inner.mkdir(parents=True)
-        (inner / ws.MARKER).write_text("")
-        for name, argv in _without_game(given).items():
-            new = [] if name.startswith("sanitize") else [game / "new" / "out"]  # must exist
-            for folder in (game, inner, *new, game.parent):
-                self._refused(name, argv, folder, game.parent)
+        code, _, err = run(["--quiet", "--ini", self.ini, "extract", str(other), "--workspace",
+                            str(root / "fine")])  # fmt: skip
+        self.assertEqual(code, 0, err)  # an earlier run was given `other`
+        before = {k: v for k, v in _state(other).items() if not k.startswith("out")}
+        for argv in (
+            ["extract", str(game), "--workspace", str(other / "out" / "ws")],
+            ["patch", str(game), str(given["set"]), "--out", str(game.parent / "Game-patched")],
+        ):
+            code, _, err = run(["--quiet", "--ini", self.ini, *argv])
+            with self.subTest(command=argv[0]):
+                self.assertEqual(code, 0, err)
+        self.assertTrue((other / "out" / "ws" / ws.MARKER).is_file())
+        self.assertTrue((game.parent / "Game-patched" / PATCHED).is_dir())
+        after = {k: v for k, v in _state(other).items() if not k.startswith("out")}
+        self.assertEqual(after, before)  # the other game's own files: as they were
+
+    def test_cleanup_reads_any_folder_and_moves_files_in_a_workspace_only(self) -> None:
+        mine = self.root / "mine"
+        mine.mkdir()
+        for name in ("a.txt", "b.txt"):
+            (mine / name).write_bytes(b"the same bytes")
+        code, out, err = run(["--quiet", "--json", "--ini", self.ini, "sanitize", str(mine)])
+        self.assertEqual(code, 0, err)  # a plan: read, and saved in ViWo's own dot-folder
+        self.assertEqual(sorted(p.name for p in mine.iterdir()), [".sanitizer", "a.txt", "b.txt"])
+        code, _, err = run(["--quiet", "--ini", self.ini, "sanitize", str(mine), "--apply"])
+        self.assertEqual(code, EXIT["refused"], err)
+        self.assertIn("is not a ViWo workspace: nothing in it is moved or deleted", err)
+        self.assertEqual(sorted(p.name for p in mine.iterdir()), [".sanitizer", "a.txt", "b.txt"])
+        code, _, err = run(["--quiet", "--ini", self.ini, "unpack", str(mine / "a.txt"), "--out",
+                            str(mine)])  # fmt: skip
+        self.assertEqual(code, EXIT["refused"], err)
+        self.assertIn("is not empty", err)
 
 
 if __name__ == "__main__":

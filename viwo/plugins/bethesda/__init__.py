@@ -23,10 +23,9 @@ LZ4 = DependencySpec(
 
 
 def _write(names: ws.Names, name: str, data: bytes) -> int:
-    target = names.target(name)
+    target = names.place(name)
     if target is None:
         return 0
-    target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(data)
     return 1
 

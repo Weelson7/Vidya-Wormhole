@@ -93,7 +93,11 @@ journal  [now, before] a move | {made, sha256} a file the sanitizer wrote
 - `convert`, `replace` and `transcode`: the rule's `fix` writes into
   `.sanitizer/cache/<plan>/<n>/` (removed after the apply); core moves what it wrote into the
   workspace, appends the provenance entries (`kind: derived`) and journals every file made as
-  it lands, then for `replace` trashes the original. A file a decoder or ffmpeg cannot convert
+  it lands, then for `replace` trashes the original. A file an extraction decoded between
+  the plan and the apply is not converted a second time: `core.convert` reads what the
+  workspace says was decoded once more when the apply begins (`RuleContext.run`, one object
+  an apply, keys that read) and names the file in `failed` (`a decoder read it since the
+  scan`). A file a decoder or ffmpeg cannot convert
   is named in `failed` with the tool's reason (the spare's and the main's when the spare stood
   in); a spare that stood in for a converted file is a warn event. The report says per file
   what it became (`converted[].made`).
@@ -101,21 +105,25 @@ journal  [now, before] a move | {made, sha256} a file the sanitizer wrote
   saved plan stamps (size and modification time) each finding's own file and every file in its
   `basis`: the files its justification rests on besides its own (`core.duplicate`: the copy
   kept, the one it is "the same bytes as"; a plugin rule names its own, a source it judged the
-  file against). At apply, before any action runs: a changed file an accepted action acts on
-  refuses the whole plan (`plan is stale: <path> changed; scan again`; a report-only finding
-  acts on nothing); an action whose basis file changed or is gone is not applied and is said,
-  one line each in `skipped` (`<path>: <action> not applied: <basis> changed since the scan
-  (<message>); scan again`), a warn event, a CLI warning and the count line `Not applied N
-  action(s)`, while the other actions of the plan apply. A held-back action is not journaled,
+  file against). At apply, before any action runs: an accepted action whose own file
+  changed (a report-only finding acts on nothing), or whose basis file changed or is gone, is
+  not applied and is said, one line each in `skipped` (`<path>: <action> not applied: <file>
+  changed since the scan (<message>); scan again`), a warn event, a CLI warning and the count
+  line `Not applied N action(s)`, while the other actions of the plan apply. A held-back action is not journaled,
   so undo is exactly the actions applied. The API's findings show `size` and `basis`, not the
   stamps.
-- Plan, apply and undo write into the workspace (`.sanitizer/`, moves): a folder that may be a
-  game (a game the guard knows, a patched copy, or files without the ViWo workspace marker) is
-  refused first (doc 3.1).
+- A plan reads any folder and is saved in ViWo's own `.sanitizer/` there. Apply and undo move,
+  rename and remove files, so they run in a ViWo workspace only (doc 3.1): a folder of files
+  ViWo did not write answers `refused` (`not a ViWo workspace: nothing in it is moved or
+  deleted`) until it is converted (doc 4.3).
 - Each apply writes a journal under `.sanitizer/journal/`; undo follows it in reverse: a move
   goes back, a file made is removed (and its provenance entry dropped) while its bytes are still
-  the ones made. An edited copy, or what could not be restored, stays in the journal and is
-  named in `notRestored`, so a later undo can finish. A cancel anywhere in apply leaves the
+  the ones made and, for a `replace`, only when the original it stands for is back in its
+  place (the journal entry names it, `for`): an original deleted from the trash cannot come
+  back, so its copy, all that is left of it, stays: it is named in `notRestored` once and
+  leaves the journal (the file is the user's from then on). An edited copy, or what could not
+  be restored yet, stays in the journal and is named in `notRestored`, so a later undo can
+  finish. A cancel anywhere in apply leaves the
   batch undoable.
 - The files a cleanup trashed sit in the one workspace trash (doc 4.3) and count there:
   WORKSPACE's RESTORE, DELETE and CLEAR TRASH act on them too. When one of them leaves the trash

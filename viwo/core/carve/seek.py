@@ -26,8 +26,10 @@ def find_all(m, needles, end: int, limit: int, cancel=None) -> dict[bytes, list[
     found: dict[bytes, list[int]] = {needle: [] for needle in needles}
     reach = max((len(needle) for needle in found), default=1) - 1
     for base in range(0, end, STEP):
-        if cancel is not None and cancel.cancelled:
-            break
+        if (cancel is not None and cancel.cancelled) or all(
+            len(hits) >= limit for hits in found.values()
+        ):
+            break  # cancelled, or every needle has all the places asked for
         window = m[base : min(end, base + STEP + reach)]
         for needle, hits in found.items():
             stop = STEP + len(needle) - 1  # starts inside this window's own STEP bytes

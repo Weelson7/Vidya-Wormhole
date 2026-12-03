@@ -49,7 +49,8 @@ kinds     extract survey repack patch mod preflight install capture dump trace h
   server (`cli_lock.py` `held`, `api/app.py` `locked_job`): the lock of the workspace they change,
   of the patched copy patch and mod write (mod pack: the copy it reads), and of the workspace a
   repack reads; a short curation call takes it at once. While another job or ViWo process holds
-  it, each answers `busy` (409, CLI exit 1) naming the lock file and changes nothing; an owner
+  it, each answers `busy` (CLI exit 1; HTTP 409 on the envelope routes, 200 with `code: busy`
+  on the legacy-shaped ones, doc 4.1) naming the lock file and changes nothing; an owner
   that is gone does not block (doc 4.3). The game-folder guard runs before the lock is taken, and
   a folder with files ViWo did not make gets no lock file. What only reads takes no lock and runs
   meanwhile: a cleanup or repack plan, the status, a survey, a search.

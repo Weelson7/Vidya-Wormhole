@@ -42,9 +42,10 @@ class QuickBmsTests(unittest.TestCase):
             (game / "sound.dat").write_bytes(b"custom archive")
             (game / "other.bin").write_bytes(b"x" * 2000)
             before = tree_hashes(game)
-            rt = runtime(
-                root, f"[tools]\nquickbms = {tool}\n[options.quickbms]\nscripts = {scripts}\n"
+            rt = runtime(  # a path of the ini: from the ini's folder, wherever the run starts
+                root, f"[tools]\nquickbms = {tool}\n[options.quickbms]\nscripts = scripts\n"
             )
+            self.assertEqual(rt.owner_options("quickbms")["scripts"], str(scripts))
             result = extract(
                 rt,
                 ExtractionRequest(str(game), str(root / "ws")),

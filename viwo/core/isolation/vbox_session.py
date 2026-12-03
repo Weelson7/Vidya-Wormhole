@@ -74,6 +74,11 @@ class Console:
         return int(found.group(1), 16)
 
 
+DROPPED = (  # found on 7.2.22: the stub takes the connection of a real-mode guest, then drops
+    "the stub dropped the request, as VirtualBox 7.2 does while the guest is in real mode"
+)
+
+
 class VBoxSession(PatchSession):
     def __init__(self, os, argv, info: dict) -> None:
         self._os, self._argv, self.info = os, tuple(argv), info
@@ -117,25 +122,39 @@ class VBoxSession(PatchSession):
             raise MemoryFault(f"VirtualBox gdb stub: {exc}") from exc
         try:
             yield Console(gdb)
-        except (GdbError, OSError) as exc:
-            raise MemoryFault(f"VirtualBox gdb stub: {exc}") from exc
+        except MemoryFault:
+            raise  # the console answered, with an error of its own
+        except (GdbError, OSError) as exc:  # connected, then the request was dropped
+            raise MemoryFault(f"VirtualBox gdb stub: {exc}; {DROPPED}") from exc
         finally:
             gdb.drop()  # the stub lets the vCPUs go; a VBoxManage pause stays
 
     def cpu_paging(self) -> dict | None:
         try:
-            with self.physical() as console:
-                regs = {name: console.register(name) for name in ("cr0", "cr3", "cr4", "efer")}
+            return self._paging()
         except MemoryFault:
             return None
-        return {"dtb": regs["cr3"], "mode": paging.mode_of(regs["cr0"], regs["cr4"], regs["efer"])}
+
+    def _paging(self) -> dict:
+        """vCPU 0's paging. With paging off (real mode, the first steps of protected mode) an
+        address is physical and CR0 says it all: the other registers are not asked for (the
+        console does not give EFER to a guest that never left real mode)."""
+        with self.physical() as console:
+            cr0 = console.register("cr0")
+            if paging.mode_of(cr0, 0, 0) == "phys":
+                return {"dtb": 0, "mode": "phys"}
+            regs = {name: console.register(name) for name in ("cr3", "cr4", "efer")}
+        return {"dtb": regs["cr3"], "mode": paging.mode_of(cr0, regs["cr4"], regs["efer"])}
 
     def _cpu(self) -> guest.ProcessView:
         """vCPU 0's own address space (its CR3 and paging mode), read from its registers."""
-        cpu = self.cpu_paging()
-        if cpu is None:
-            raise MemoryFault("VirtualBox gdb stub: vCPU 0's registers are unreadable")
-        return guest.ProcessView(self, {"pid": 0, **cpu})
+        try:
+            return guest.ProcessView(self, {"pid": 0, **self._paging()})
+        except MemoryFault as exc:  # which register, or why the stub did not answer
+            why = str(exc).removeprefix("VirtualBox gdb stub: ")
+            raise MemoryFault(
+                f"VirtualBox gdb stub: vCPU 0's registers are unreadable ({why})"
+            ) from exc
 
     def read_mem(self, addr: int, size: int) -> bytes:
         try:

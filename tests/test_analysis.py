@@ -254,7 +254,6 @@ class AnalyzeTests(_AnalysisFixture):
         """Doc 6.1, 6.5: the minidumps `viwo dump` writes are memory_image targets of the
         generic plugin, analysed by Ghidra headless (analysis.memory); a dump folder inside a
         ViWo workspace is ViWo's own output, never remembered as a game (doc 3.1)."""
-        from viwo.core.pipeline import guard
 
         holder = self.root / "ws-dump"
         dumps = _folder(holder / ".runtime" / "dump" / "1234-20261119-120000")
@@ -273,7 +272,6 @@ class AnalyzeTests(_AnalysisFixture):
         self.assertTrue(
             (self.ws / ".analysis" / "ghidra-headless" / "1234-dmp" / "record.json").is_file()
         )
-        self.assertNotIn(dumps.resolve(), guard.known_games())
         with self.assertRaises(ViwoError) as err:  # the workspace holding the dump: refused
             analyze(self.rt, AnalysisRequest(dumps, holder, "1234-dmp"))
         self.assertEqual(err.exception.code, "refused")
@@ -365,6 +363,17 @@ for f in [Path(v) for k, v in pairs if k == "--decompile"]:
         with self.assertRaises(ViwoError) as err:
             open_in(self.rt, AnalysisRequest(self.unity, self.ws, "g-exe"))
         self.assertIn("run the analysis first", err.exception.message)
+
+    def test_a_folder_of_the_users_own_takes_the_analysis_beside_its_files(self) -> None:
+        mine = _folder(self.root / "mine")
+        (mine / "notes.txt").write_text("the user's file", encoding="utf-8")
+        report = analyze(self.rt, AnalysisRequest(self.unity, mine, "g-exe"))
+        self.assertTrue(Path(report["outputDir"]).is_relative_to(mine / ".analysis"))
+        self.assertEqual(sorted(p.name for p in mine.iterdir()), [".analysis", "notes.txt"])
+        self.assertEqual((mine / "notes.txt").read_text(encoding="utf-8"), "the user's file")
+        with self.assertRaises(ViwoError) as err:  # the game itself is never the workspace
+            analyze(self.rt, AnalysisRequest(self.unity, self.unity / "out", "g-exe"))
+        self.assertEqual(err.exception.code, "refused")
 
 
 class AnalysisApiTests(_AnalysisFixture):

@@ -13,7 +13,6 @@ from viwo.contracts.slots import Backend, SlotBinding, SlotDefinition
 from viwo.os import select_os
 
 from .. import thirdparty
-from ..pipeline.guard import remember_in
 from .binder import bind_all
 from .ini import StartupConfig, load_ini
 from .registry import collect, core_sources, load_enabled
@@ -110,10 +109,15 @@ def _apply_overrides(config, overrides: tuple[dict, dict]) -> None:
 
 
 def _plugins(config, os_id: str, home) -> tuple[dict, list[str]]:
-    """The enabled plugins, configured with their options; what could not be is said."""
+    """The enabled plugins, configured with their options; what could not be is said. A path
+    option of the ini is relative to the ini's folder, like every path there (doc 9.4)."""
     plugins, problems = load_enabled(config.plugins, config.custom_dirs, os_id)
     for plugin_id, plugin in plugins.items():
         plugin.home = home
+        given = config.options.get(plugin_id, {})
+        for option in plugin.manifest.options if config.path else ():
+            if option.kind == "path" and given.get(option.key):
+                given[option.key] = str((config.path.parent / given[option.key]).resolve())
         try:
             plugin.configure(config.options.get(plugin_id, {}))
         except Exception as exc:  # a bad option disables only that plugin's extras
@@ -150,7 +154,6 @@ def boot(
     problems += [reason for binding in bindings.values() for reason in binding.reasons]
     root = temp_root or config.server.temp  # one answer for the CLI and the server
     root.mkdir(parents=True, exist_ok=True)
-    remember_in(root.parent / "games.json")  # the games the guard knows (doc 3.1)
     all_problems = config.problems + problems + clash + bind_problems
     disabled = {m.group(1): p for p in problems if (m := DISABLED.match(p))}
     return Runtime(config, layer, plugins, slots, backends, bindings, root, all_problems, disabled)

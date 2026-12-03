@@ -16,7 +16,6 @@ from viwo.contracts.pipeline import (
 )
 from viwo.core.hooks import Hooks
 from viwo.core.jobs import JobRunner
-from viwo.core.pipeline.guard import outside_games
 from viwo.core.pipeline.runner import extract
 from viwo.core.wiring.boot import Runtime, boot
 from viwo.core.wiring.memory import guard
@@ -144,8 +143,6 @@ class App:
         target = folder or self.workspace
 
         def held() -> dict:
-            if writes:
-                outside_games(target, "folder", reuse=True)  # a patched copy: patched in place
             if foreign(target):
                 if writes:
                     raise ViwoError(

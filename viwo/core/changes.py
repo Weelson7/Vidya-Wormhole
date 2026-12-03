@@ -19,7 +19,6 @@ from viwo.contracts.paths import link_like
 
 from . import changes_registry as registry
 from .pipeline.collect import sha256
-from .pipeline.guard import outside_games
 from .steps import tell
 from .workspace import claim, read_json, write_atomic
 
@@ -34,15 +33,11 @@ NAME = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-"
 
 
 def _home(workspace: Path, name: str) -> Path:
-    """The snapshot's folder in a ViWo workspace (a new or empty folder becomes one)."""
+    """The snapshot's folder under the folder the user names: ViWo's own dot-folder there. A
+    new or empty folder becomes a workspace; one holding other files is left as it is."""
     if not name or any(c not in NAME for c in name) or name.startswith("."):
         raise ViwoError("invalid_request", "a snapshot name is letters, digits, _ . -")
-    outside_games(workspace, "workspace")
-    if not ws.has_marker(workspace):
-        if workspace.is_dir() and any(workspace.iterdir()):
-            raise ViwoError(
-                "refused", f"{workspace} is not a ViWo workspace", hint="an empty folder"
-            )
+    if not ws.has_marker(workspace) and not (workspace.is_dir() and any(workspace.iterdir())):
         claim(workspace)
     return workspace / AREA / name
 

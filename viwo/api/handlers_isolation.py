@@ -47,11 +47,8 @@ def run_isolation(app: App, d: dict) -> dict:
     wait?, hold? (patch: seconds)}; `snapshot` on patch takes a whole-guest snapshot first."""
     from viwo.core.isolation import session as sessions
 
-    from .handlers_capture import _ours
-
     action = str(d.get("action") or "run")  # no action: the one-shot start, patch, close
     try:
-        _ours(app)  # .runtime/ lands under the workspace, never in a game folder
         base, pid, guest = int(str(d.get("base") or "0"), 0), int(d.get("pid") or 0), _guest(d)
     except (TypeError, ValueError):
         return failure(ViwoError("invalid_request", "pid, base, memory and cpus must be numbers"))
@@ -61,19 +58,21 @@ def run_isolation(app: App, d: dict) -> dict:
     req = sessions.IsolateRequest(
         app.workspace, image, exe, str(d.get("tier", "")), pid, bool(d.get("snapshot")), guest
     )
+    say = lambda e: app.log(e.legacy_line())  # noqa: E731  (the session's lines: the console)
     if action == "start":
-        return safe(lambda: {"success": True, **sessions.start(app.rt, req, None)[0]})
+        return safe(lambda: {"success": True, **sessions.start(app.rt, req, say)[0]})
     if action == "run":
         if exe is None or not exe.is_file():
             return failure(ViwoError("not_found", "Executable not found", hint="an absolute path"))
         patch = path_param(d, "patchSet")
-        return safe(lambda: {"success": True, **sessions.drive(app.rt, req, patch, base)})
+        return safe(lambda: {"success": True, **sessions.drive(app.rt, req, patch, base, say)})
     opt = {"name": d.get("name"), "exe": exe, "patchset": path_param(d, "patchSet"), "base": base}
     opt.update(target=str(d.get("process") or ""), program=bool(d.get("program")))
     opt.update(snapshot=bool(d.get("snapshot")), wait=d.get("wait"), hold=d.get("hold"))
     creds = {"user": str(d.get("guestUser") or ""), "password": str(d.get("guestPassword") or "")}
     opt.update(guest_dir=str(d.get("guestDir") or ""), creds=creds)  # the password is not kept
-    return safe(lambda: {"success": True, **sessions.act(app.rt, app.workspace, action, **opt)})
+    run = lambda: sessions.act(app.rt, app.workspace, action, say, **opt)  # noqa: E731
+    return safe(lambda: {"success": True, **run()})
 
 
 ISOLATION_GET: dict[str, Callable[[App, dict], Any]] = {

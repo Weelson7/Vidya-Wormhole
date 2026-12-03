@@ -66,6 +66,10 @@ class Known:
     names: set[str] = field(default_factory=set)  # a batch decoder's origin names its slot
     owners: set[str] | None = None
 
+    def read(self, rel: str) -> bool:
+        """A decoder already read this workspace file: its copy exists."""
+        return rel in self.decoded or Path(rel).name.lower() in self.names
+
     @classmethod
     def of(cls, workspace: Path) -> "Known":
         known = cls()
@@ -101,6 +105,7 @@ class Convert(SanitizerRule):
         self.rule_id = "core.convert_replace" if replace else "core.convert"
         self.slots = lossless_slots(rt)
         self.known: tuple[RuleContext, Known] | None = None  # read once per plan
+        self.now: tuple[object, Known] | None = None  # read once per apply (`ctx.run`)
 
     def unready(self) -> str:
         return "" if self.slots else "no lossless decode.* slot is bound"
@@ -115,7 +120,7 @@ class Convert(SanitizerRule):
         rel = path.relative_to(ctx.workspace).as_posix()
         if owner != "core" and known.owners is not None and owner not in known.owners:
             return []  # another engine's decoder: a `.json` of a Unity game is no CR2W file
-        if rel in known.decoded or path.name.lower() in known.names or not path.stat().st_size:
+        if known.read(rel) or not path.stat().st_size:
             return []
         backend = self.rt.bindings[slot].main
         what = f"{path.suffix[1:].upper()} to an open format by {slot} ({backend}), lossless"
@@ -128,6 +133,10 @@ class Convert(SanitizerRule):
         binding = self.rt.bindings.get(slot)
         if binding is None or not binding.bound:
             raise OSError(f"{slot} is not bound now")
+        if self.now is None or ctx.run is None or self.now[0] is not ctx.run:
+            self.now = (ctx.run, Known.of(ctx.workspace))  # the lock: no run decodes meanwhile
+        if self.now[1].read(finding["path"]):  # an extraction ran between the plan and this apply
+            raise OSError("a decoder read it since the scan: its copy is there; scan again")
         work = ctx.cache.parent / f"{ctx.cache.name}-work"
         base = core_context(self.rt, "cleanup", ctx.workspace, work, ctx.sink, ctx.cancel)
         dctx = for_owner(base, self.rt, self.rt.slots[slot].owner, {})

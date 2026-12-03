@@ -33,9 +33,8 @@ def _cancelled(ctx) -> bool:
 
 
 def _copy_member(names: ws.Names, name: str, src) -> None:
-    target = names.target(name)
+    target = names.place(name)
     if target is not None:
-        target.parent.mkdir(parents=True, exist_ok=True)
         with src, open(target, "wb") as out:
             shutil.copyfileobj(src, out)
 

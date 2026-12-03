@@ -191,7 +191,7 @@ says what it became (RENAMED, IN TRASH, COPY MADE, LOSSY COPY MADE), and LAST CL
 each file with what it became and counts the copies UNDO removes. SCAN only reads and runs while
 another job writes the workspace; APPLY SELECTED then answers `busy` (doc 12.3): a failed apply
 stands as an error box above the findings (`NOT APPLIED // WORKSPACE BUSY`, `Open JOBS →`) until
-the next apply or scan, besides its toast. An action held back because a file it rests on changed
+the next apply or scan, besides its toast. An action held back because its own file, or a file it rests on, changed
 since the scan (the report's `skipped`, doc 5.2) stays unticked and unapplied in FINDINGS, the
 toast says how many, and LAST CLEANUP counts it under NOT APPLIED and lists its line with the
 failures in the NOT APPLIED box.

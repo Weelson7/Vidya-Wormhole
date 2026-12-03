@@ -56,9 +56,10 @@ class SanitizerSafetyTests(unittest.TestCase):
             target = ws / sized["path"]
             original, seen = target.read_bytes(), target.stat()
             target.write_bytes(original + b"changed since the scan")
-            with self.assertRaises(ViwoError) as err:
-                sanitizer.apply(ws, plan["planId"])
-            self.assertIn("plan is stale", err.exception.message)
+            held = sanitizer.apply(ws, plan["planId"], accept=[plan["findings"].index(sized)])
+            self.assertEqual((held["applied"], held["moved"], len(held["skipped"])), (0, [], 1))
+            self.assertIn(f"{sized['path']} changed since the scan", held["skipped"][0])
+            self.assertEqual(target.read_bytes(), original + b"changed since the scan")
             target.write_bytes(original)
             os.utime(target, ns=(seen.st_atime_ns, seen.st_mtime_ns))  # as the scan saw it
             with self.assertRaises(ViwoError):
@@ -123,16 +124,24 @@ class StaleBasisTests(unittest.TestCase):
                 self.assertEqual((undone["restored"], undone["notRestored"]), (4, []))
                 self.assertEqual(tree_hashes(ws, skip_reserved=True), before)
 
-    def test_a_same_size_edit_of_an_acted_on_file_refuses_the_plan(self) -> None:
+    def test_a_same_size_edit_of_an_acted_on_file_holds_only_its_action_back(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ws = make_workspace(Path(tmp))
             plan = sanitizer.plan(ws)
+            acting = [f for f in plan["findings"] if f["action"] != "none"]
+            mine = [f for f in acting if f["path"] == "jpg/other.jpg"]
+            self.assertTrue(mine and len(acting) > len(mine), plan["findings"])
             other = ws / "jpg" / "other.jpg"
             bump(other, other.read_bytes()[::-1])
-            with self.assertRaises(ViwoError) as err:
-                sanitizer.apply(ws, plan["planId"])
-            self.assertIn("plan is stale: jpg/other.jpg changed", err.exception.message)
-            self.assertFalse((ws / ".trash").exists())  # nothing moved
+            events: list = []
+            done = sanitizer.apply(ws, plan["planId"], sink=events.append)
+            line = f"jpg/other.jpg: {mine[0]['action']} not applied: jpg/other.jpg changed since"
+            self.assertEqual([s for s in done["skipped"] if s.startswith(line)], done["skipped"])
+            self.assertEqual(len(done["skipped"]), len(mine))
+            self.assertIn(done["skipped"][0], [e.message for e in events if e.level == "warn"])
+            self.assertTrue(other.is_file())  # the changed file was not touched
+            self.assertEqual(done["applied"], len(acting) - len(mine))  # the rest applied
+            self.assertEqual(done["failed"], [])
 
     def test_a_plugin_rule_basis_through_the_api_and_the_cli_text(self) -> None:
         from viwo import cli_format

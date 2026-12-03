@@ -5,9 +5,9 @@ order, and collection asks the file system once for what it can know."""
 
 from __future__ import annotations
 
-import os
 import random
 import struct
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -218,8 +218,11 @@ class CollectTests(unittest.TestCase):
                 self.assertTrue(collect._there(root / "there.bin", known))
                 self.assertFalse(collect._there(root / "absent.bin", known))
             self.assertEqual(known.names, {})
-            with mock.patch.object(collect.os, "name", "nt"):
-                self.assertTrue(collect._there(root / "THERE.BIN", known) or os.name != "nt")
+            with mock.patch.object(collect.os, "name", "nt"):  # the folder's listing, once
+                self.assertTrue(collect._there(root / "there.bin", known))
+                if sys.platform == "win32":  # where the case of a name tells nothing
+                    self.assertTrue(collect._there(root / "THERE.BIN", known))
+                self.assertFalse(collect._there(root / "absent.bin", known))
                 self.assertFalse(collect._there(root / "gone" / "x.bin", known))  # no such folder
             with mock.patch.object(collect.os, "rename", side_effect=OSError("another volume")):
                 collect._moved(root / "there.bin", root / "moved.bin")

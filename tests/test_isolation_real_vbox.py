@@ -18,7 +18,7 @@ import time
 import unittest
 from pathlib import Path
 
-from tests.test_isolation_real import COUNTER, DTB, MARK, PA, VA, long_mode_sector
+from tests.test_isolation_real import AT, COUNTER, DTB, MARK, PA, VA, boot_sector, long_mode_sector
 from tests.test_l5_tools import L5, real_runtime
 from viwo.contracts.errors import ViwoError
 from viwo.core.isolation import atomic_write, guest, live
@@ -66,6 +66,22 @@ class RealVirtualBoxTests(unittest.TestCase):
     def _counter(self, session) -> int:
         with session.physical() as mem:
             return int.from_bytes(mem.read(COUNTER, 8), "little")
+
+    def test_a_guest_still_in_real_mode_is_behind_virtualboxs_own_wall(self) -> None:
+        """SQC-ISO-10 step 6, as found on VirtualBox 7.2.22: the VM's gdb stub takes the
+        connection and drops every request while the guest is in real mode (a boot sector that
+        spins where the BIOS left it), so nothing is read or written and the wall says so.
+        When a later VirtualBox answers, this test fails: lift the wall's sentence then."""
+        self.image.write_bytes(boot_sector())
+        self._start()
+        session, _ = sessions._rejoin(self.rt, self.ws, None)
+        time.sleep(5)  # the BIOS has handed over
+        self.assertEqual(session.read_mem(AT, len(MARK)), b"")
+        self.assertIn("registers are unreadable", session.wall().detail)
+        self.assertIn("the stub dropped the request", session.wall().detail)
+        self.assertTrue(session.write_mem(AT, b"viwo").blocked)
+        self.assertTrue(session.running())  # the guest itself is untouched and runs on
+        session.release()
 
     def test_memory_paging_journal_undo_and_the_image_untouched(self) -> None:
         info = self._start()

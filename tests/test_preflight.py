@@ -44,8 +44,9 @@ class PreflightTests(unittest.TestCase):
             for _ in range(25):
                 items = _report(rng)
                 broken = {i["id"] for i in items if rng.random() < 0.3}
-                auto = rng.random() < 0.8
+                auto, asked = rng.random() < 0.8, rng.choice((None, None, True, False))
                 rt.config.auto_install = auto
+                auto = auto if asked is None else asked  # INSTALL ALL MISSING: asked by name
 
                 def install(dep, home, runner, say=None, cancel=None, broken=broken):
                     if dep in broken:
@@ -62,7 +63,7 @@ class PreflightTests(unittest.TestCase):
                         thirdparty, "install_python", lambda d, h, r: install(d, h, r)
                     ),
                 ):
-                    report = preflight.preflight(rt, events.append)
+                    report = preflight.preflight(rt, events.append, None, asked)
                 todo = [
                     i["id"]
                     for i in items

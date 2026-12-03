@@ -146,6 +146,8 @@ class LinuxOS(HostOS):
 
     @staticmethod
     def pid_alive(pid: int) -> bool:
+        """A process that ended and waits for its parent to collect it (a zombie: a child of
+        this very process, killed a moment ago) still answers a signal: it is not alive."""
         if pid <= 0:  # kill(0) and kill(-n) signal process groups: never one process's id
             return False
         try:
@@ -154,7 +156,11 @@ class LinuxOS(HostOS):
             return False
         except PermissionError:
             return True
-        return True
+        try:
+            with open(f"/proc/{pid}/stat", "rb") as fh:  # "pid (name) state ...": name may hold ")"
+                return fh.read().rpartition(b")")[2].split()[:1] != [b"Z"]
+        except OSError:  # no /proc, or it went meanwhile: the signal's answer stands
+            return True
 
     def config_home(self) -> Path:
         return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")

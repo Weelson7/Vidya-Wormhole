@@ -277,11 +277,12 @@ class IsolateCliApiTests(unittest.TestCase):
         with self.assertRaises(ViwoError) as missing:
             isolate(self.rt, args, None)
         self.assertEqual(missing.exception.code, "not_found")
-        app = SimpleNamespace(rt=self.rt, workspace=self.root / "ws")
-        with mock.patch("viwo.api.handlers_capture._ours", lambda app: None):
-            done = api.run_isolation(app, {"exePath": str(exe), "tier": "dict"})
-            self.assertTrue(done["success"] and done["started"], done)
-            self.assertFalse(api.run_isolation(app, {"tier": "dict"})["success"])  # no exe
+        lines: list[str] = []
+        app = SimpleNamespace(rt=self.rt, workspace=self.root / "ws", log=lines.append)
+        done = api.run_isolation(app, {"exePath": str(exe), "tier": "dict"})
+        self.assertTrue(done["success"] and done["started"], done)
+        self.assertTrue(any(sessions.ONE_SHOT in line for line in lines), lines)
+        self.assertFalse(api.run_isolation(app, {"tier": "dict"})["success"])  # no exe
 
     def test_an_action_without_a_session_says_none_runs(self) -> None:
         with self.assertRaises(ViwoError) as caught:
@@ -346,6 +347,7 @@ class IsolateCliApiTests(unittest.TestCase):
         with self.assertRaises(ViwoError) as gone:
             sessions.act(self.rt, ws_dir, "status")
         self.assertIn("gone", gone.exception.message)
+        self.assertIn("start one first", gone.exception.hint)  # not "the file is gone"
         self.assertFalse((ws_dir / ".runtime" / "isolation" / "session.json").exists())
 
     def test_api_actions_go_through_the_same_session(self) -> None:
@@ -354,14 +356,15 @@ class IsolateCliApiTests(unittest.TestCase):
         from viwo.api import handlers_isolation as api
 
         self.rt.backends["dict"] = DictBackend()
-        app = SimpleNamespace(rt=self.rt, workspace=self.root / "ws")
-        with mock.patch("viwo.api.handlers_capture._ours", lambda app: None):
-            started = api.run_isolation(app, {"action": "start", "tier": "dict", "memory": 256})
-            self.assertTrue(started["success"] and started["started"], started)
-            self.assertTrue(api.run_isolation(app, {"action": "pause"})["success"])
-            self.assertFalse(api.run_isolation(app, {"action": "start", "tier": "dict"})["success"])
-            self.assertFalse(api.run_isolation(app, {"action": "pause", "base": "x"})["success"])
-            self.assertTrue(api.run_isolation(app, {"action": "stop"})["stopped"])
+        lines: list[str] = []
+        app = SimpleNamespace(rt=self.rt, workspace=self.root / "ws", log=lines.append)
+        started = api.run_isolation(app, {"action": "start", "tier": "dict", "memory": 256})
+        self.assertTrue(started["success"] and started["started"], started)
+        self.assertTrue(any(sessions.HELD in line for line in lines), lines)  # the console
+        self.assertTrue(api.run_isolation(app, {"action": "pause"})["success"])
+        self.assertFalse(api.run_isolation(app, {"action": "start", "tier": "dict"})["success"])
+        self.assertFalse(api.run_isolation(app, {"action": "pause", "base": "x"})["success"])
+        self.assertTrue(api.run_isolation(app, {"action": "stop"})["stopped"])
 
     def test_api_tiers_route_reports_readiness(self) -> None:
         from viwo.api.handlers_isolation import isolation_tiers

@@ -14,7 +14,7 @@ from tests.helpers import runtime, tree_hashes
 from viwo.api import app as app_module
 from viwo.api.handlers import GET, POST
 from viwo.contracts import ViwoError
-from viwo.core import provenance, sanitizer
+from viwo.core import provenance, sanitizer, sanitizer_journal
 from viwo.core.sanitizer_rules import collect_rules
 
 FAKE_FFMPEG = """import sys
@@ -91,6 +91,21 @@ class PhaseTwoTests(unittest.TestCase):
         self.assertEqual(tree_hashes(ws, skip_reserved=True), before)
         self.assertNotIn("png/a.dds.png", {e["path"] for e in provenance.entries(ws)})
 
+    def test_a_file_decoded_between_the_plan_and_the_apply_is_not_converted_again(self) -> None:
+        ws = workspace(self.root, {"dds/a.dds": DDS + b"a", "dds/b.dds": DDS + b"b"})
+        plan = self.plan(ws, "phase2-replace")
+        self.assertEqual(len(plan["findings"]), 2)
+        (ws / "png").mkdir()  # an extraction ran meanwhile: its decoder read a.dds
+        (ws / "png" / "a.dds.png").write_bytes(b"the extraction's copy")
+        provenance.add(ws, [{"path": "png/a.dds.png", "origin": "decode:x:dds/a.dds:a.dds.png"}])
+        done = sanitizer.apply(ws, plan["planId"], rules=self.rules)
+        self.assertEqual([c["path"] for c in done["converted"]], ["dds/b.dds"])
+        self.assertEqual(len(done["failed"]), 1)
+        self.assertIn("dds/a.dds: a decoder read it since the scan", done["failed"][0])
+        self.assertTrue((ws / "dds/a.dds").is_file())  # not trashed: nothing was made for it
+        self.assertEqual((ws / "png/a.dds.png").read_bytes(), b"the extraction's copy")
+        self.assertFalse((ws / "png/a.dds__1.png").exists())
+
     def test_replace_trashes_the_original_and_an_edited_copy_survives_undo(self) -> None:
         ws = workspace(self.root, {"dds/a.dds": DDS + b"a", "dds/bad.dds": DDS + b"x"})
         before = tree_hashes(ws, skip_reserved=True)
@@ -108,6 +123,33 @@ class PhaseTwoTests(unittest.TestCase):
         undone = sanitizer.undo(ws, again["undoToken"])
         self.assertEqual(undone["notRestored"], ["png/a.dds.png"])  # kept, named
         self.assertEqual((ws / "png/a.dds.png").read_bytes(), b"edited by the user")
+
+    def test_undo_keeps_the_copy_of_an_original_deleted_from_the_trash(self) -> None:
+        ws = workspace(self.root, {"dds/a.dds": DDS + b"a", "dds/b.dds": DDS + b"b"})
+        done = sanitizer.apply(ws, self.plan(ws, "phase2-replace")["planId"], rules=self.rules)
+        self.assertEqual(done["trashed"], 2)
+        (ws / ".trash/items/dds/a.dds").unlink()  # DELETE in WORKSPACE: gone for good
+        sanitizer_journal.release(ws, {".trash/items/dds/a.dds"})
+        undone = sanitizer.undo(ws, done["undoToken"])
+        self.assertEqual(undone["notRestored"], ["png/a.dds.png"])  # all that is left of a.dds
+        self.assertTrue((ws / "png/a.dds.png").is_file())
+        self.assertEqual((undone["restored"], undone["removed"]), (1, 1))  # b: back, copy gone
+        self.assertTrue((ws / "dds/b.dds").is_file())
+        self.assertFalse((ws / "png/b.dds.png").exists())
+        with self.assertRaises(ViwoError) as done_for:  # named once: the journal is finished
+            sanitizer.undo(ws, done["undoToken"])
+        self.assertEqual(done_for.exception.code, "not_found")
+        self.assertTrue((ws / "png/a.dds.png").is_file())
+
+    def test_undo_removes_the_copy_of_an_original_restored_from_the_trash(self) -> None:
+        ws = workspace(self.root, {"dds/a.dds": DDS + b"a"})
+        done = sanitizer.apply(ws, self.plan(ws, "phase2-replace")["planId"], rules=self.rules)
+        (ws / ".trash/items/dds/a.dds").rename(ws / "dds/a.dds")  # RESTORE in WORKSPACE
+        sanitizer_journal.release(ws, {".trash/items/dds/a.dds"})
+        undone = sanitizer.undo(ws, done["undoToken"])
+        self.assertEqual((undone["removed"], undone["notRestored"]), (1, []))
+        self.assertTrue((ws / "dds/a.dds").is_file())
+        self.assertFalse((ws / "png/a.dds.png").exists())
 
     def test_property_apply_then_undo_restores_any_workspace(self) -> None:
         rng = random.Random(5)

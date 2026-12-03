@@ -21,12 +21,14 @@ WRITES = ("convert", "replace", "transcode")  # actions whose `fix` writes new f
 @dataclass
 class RuleContext:
     """What a rule may use: the workspace root, the cancel token, nothing else; `cache` is the
-    empty folder `fix` writes into (apply only)."""
+    empty folder `fix` writes into (apply only), `run` one object for the whole apply (a rule
+    reads once per apply what it keys on it)."""
 
     workspace: Path
     cancel: object = None
     sink: object = None  # batch rules report their own step through it
     cache: Path | None = None
+    run: object = None
 
     def finding(self, rule: str, path: Path, message: str, action: str, **extra) -> dict:
         rel = path.relative_to(self.workspace).as_posix()

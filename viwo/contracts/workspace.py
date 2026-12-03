@@ -113,6 +113,29 @@ class Names:
     def __init__(self, dest: Path) -> None:
         self.dest, self.altered, self.escapes, self.seen = dest, {}, 0, set()
         self.folders: dict[str, str] = {}  # lowercased folder path -> its first spelling
+        self.kept: dict[Path, bool] = {}  # a member's folder -> it stays inside dest
+        self.made: set[Path] = set()  # the folders `place` made
+
+    def _inside(self, path: Path) -> bool:
+        """`inside(dest, path)`, a folder asked once: the members of a folder share every
+        component but the last, and where nothing is yet a member is what its folder is.
+        Something already there (a link?) is looked at whole."""
+        folder = path.parent
+        if folder not in self.kept:
+            self.kept[folder] = inside(self.dest, folder)
+        try:
+            os.lstat(path)
+        except OSError:
+            return self.kept[folder]
+        return inside(self.dest, path)
+
+    def place(self, name: str) -> Path | None:
+        """`target(name)` with its folder made: once a folder, not once a member."""
+        path = self.target(name)
+        if path is not None and path.parent not in self.made:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            self.made.add(path.parent)
+        return path
 
     def _spelled(self, rel: PurePosixPath) -> PurePosixPath:
         """Folders as first written (`B/` and `b/` are one folder on Windows): the record's
@@ -129,7 +152,7 @@ class Names:
             return None
         rel = self._spelled(rel)
         original = "/".join(p for p in name.replace("\\", "/").split("/") if p not in ("", "."))
-        if not inside(self.dest, self.dest.joinpath(*rel.parts)):  # a link inside dest
+        if not self._inside(self.dest.joinpath(*rel.parts)):  # a link inside dest
             self.escapes += 1
             return None
         plain = rel.as_posix() == original and original not in self.altered

@@ -15,7 +15,7 @@ from viwo.core.analysis import (
     targets_for,
 )
 from viwo.core.pipeline.guard import guarded
-from viwo.core.workspace import claim
+from viwo.core.workspace import claim, foreign
 
 from .app import App, existing, failure, path_param, safe
 
@@ -66,7 +66,8 @@ def run_analysis(app: App, d: dict) -> dict:
     def run(sink, cancel) -> dict:
         return {"success": True, **analyze(app.rt, req, sink, cancel)}
 
-    return app.locked_job("analyze", req.workspace, run, game=req.game)
+    # `.analysis/` is ViWo's own folder: in a folder of the user's it is written without the lock
+    return app.locked_job("analyze", req.workspace, run, not foreign(req.workspace), req.game)
 
 
 def open_handoff(app: App, d: dict) -> dict:

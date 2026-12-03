@@ -3,14 +3,12 @@
 At plan time every finding's own file and every file its justification rests on (`basis`: the
 original a duplicate is "the same bytes as", a plugin rule's source) is stamped: size and
 modification time. At apply time the stamps are compared again: an accepted action whose own
-file changed refuses the whole plan (`plan is stale`); an action whose basis changed or is gone
-is held back and said (which action, which file), and the others of the plan still apply.
+file changed, or whose basis changed or is gone, is held back and said (which action, which
+file), and the others of the plan still apply.
 """
 
 import stat
 from pathlib import Path
-
-from viwo.contracts.errors import ViwoError
 
 from .sanitizer_journal import ws_file
 from .steps import tell
@@ -48,18 +46,11 @@ def _own_changed(workspace: Path, finding: dict) -> bool:
     return now != seen
 
 
-def refuse_stale(workspace: Path, chosen: list[dict]) -> None:
-    """The whole plan refused when a file an accepted action acts on changed since the scan
-    (a report-only finding acts on nothing)."""
-    for finding in chosen:
-        if finding["action"] != "none" and _own_changed(workspace, finding):
-            raise ViwoError(
-                "invalid_request", f"plan is stale: {finding['path']} changed; scan again"
-            )
-
-
 def _basis_changed(workspace: Path, finding: dict) -> str:
-    """The first file this finding rests on that is not as the plan saw it ("" when none)."""
+    """The file this action acts on, or the first file it rests on, that is not as the plan
+    saw it ("" when all are; a report-only finding acts on nothing)."""
+    if finding["action"] != "none" and _own_changed(workspace, finding):
+        return f"{finding['path']} changed"
     seen = finding.get(SEEN) or {}
     for rel in finding.get("basis") or ():
         now = stamp(ws_file(workspace, rel))
@@ -71,8 +62,9 @@ def _basis_changed(workspace: Path, finding: dict) -> str:
 
 
 def hold_back(workspace: Path, chosen: list[dict], sink=None) -> tuple[list[dict], list[str]]:
-    """(the actions to apply, one line per action held back because its basis changed). Checked
-    before any action runs: a basis an earlier action of this apply moves is still as planned."""
+    """(the actions to apply, one line per action held back because its file or its basis
+    changed). Checked before any action runs: a basis an earlier action of this apply moves is
+    still as planned."""
     go, held = [], []
     for finding in chosen:
         why = _basis_changed(workspace, finding)

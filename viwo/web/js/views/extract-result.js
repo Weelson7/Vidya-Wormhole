@@ -57,7 +57,7 @@ export function renderResult(host, res) {
     h("div", { class: "row next-row" }, h("span", { class: "lbl" }, "NEXT"), goBtn("#workspace", `${code("workspace")} BROWSE BY TYPE →`, "sm"),
       goBtn("#sort", `${code("sort")} SORT →`, "sm"), goBtn("#cleanup", `${code("cleanup")} CLEAN UP →`, "sm"), goBtn("#merger", `${code("merger")} MAKE A VIDEO →`, "sm ghost")),
     other.length ? alert("warn", "WARNINGS", h("ul", {}, other.map((w) => h("li", {}, w)))) : null,
-    [...warnings, ...plugins.flatMap((p) => [p.error, ...(p.warnings || [])])].some((w) => /unavailable|install/i.test(w || ""))
+    [...warnings, ...plugins.flatMap((p) => [p.error, ...(p.warnings || [])])].some((w) => /\bunavailable\b|not installed|viwo install/i.test(w || ""))
       ? toolLink("Some files were skipped because an optional tool is not installed.") : null,
     h("h4", { class: "sub-h" }, "// WHICH TOOL HANDLED THE FILES"),
     table(["TOOL (BACKEND)", "FILES"], Object.entries(r.byBackend || {}).map(([k, v]) => [h("span", { class: "mono" }, k), h("span", { class: "mono" }, fmtNum(v))]), "No backend activity recorded."),

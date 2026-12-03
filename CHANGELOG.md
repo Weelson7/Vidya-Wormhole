@@ -4,6 +4,77 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.46.0 (2026-12-03)
+The game-folder guard cut back to its one guarantee, the defects found while fixing the SQC
+list (todo.md section D), and what the profiling rounds left open.
+- **The guard refuses one thing: writing into the game folder of the run** (owner, 2026-12-03;
+  README "Philosophy" 3 and 6). Gone: the list of games ViWo was given (`viwo-data/games.json`
+  is no longer read or written), the Steam library, Epic and GOG install checks, the refusal of
+  a patched copy as a place, and "this folder may be a game" for a run without a game path. A
+  workspace or a patched copy goes where you say: beside a Steam game, inside another game, in
+  a folder of your own. The folder given as the game is still never written: not the game, not
+  inside it, not holding it.
+- **ViWo's own dot-folders are written into any folder you name**: `.analysis/`, `.runtime/`
+  (dump, trace, hook, profile, record, attach, isolation), `.search/`, `.changes/` and a cleanup
+  plan no longer ask for a ViWo workspace; a new or empty folder becomes one, a folder holding
+  your files is left as it is. `viwo analyze` and the server now agree (both write).
+- **What still asks for a ViWo workspace, and says so**: moving, renaming and deleting files
+  (SORT, the trash, a cleanup's apply and undo, converting a folder) and putting groups of
+  files into a folder (an extraction, a capture, a patched copy: new, empty, or ViWo's own).
+  `viwo sanitize --apply` on a folder of your own is refused before anything is written there.
+- **Two cleanup behaviours changed** (they were left to the owner; each is one commit to take
+  back):
+  - **A file changed since the scan holds back its own cleanup action**, not the whole plan:
+    it is said like a changed basis (`<path>: <action> not applied: <path> changed since the
+    scan`), and the other actions apply. `plan is stale` is gone.
+  - **CLEANUP's undo keeps the copy of an original that was deleted from the trash**: it is
+    all that is left of that file. It is named in `notRestored`; a copy whose original was
+    restored is removed as before.
+- **A path option of the ini is relative to the ini** (`[options.android] keystore`), like
+  every other path there; it was taken from the current folder.
+- **`core.convert` does not convert a file twice** when an extraction decoded it between the
+  plan and the apply: the file is named (`a decoder read it since the scan`), and with
+  `replace` its original is not trashed.
+- Isolation, small: `restore` with nothing kept says so; an action with no session running
+  carries its own hint; the UI titles an error after the button pressed (`DUMP PROGRAM
+  FAILED`); the API route passes the session's lines to the activity console.
+- **A VirtualBox guest still in real mode: VirtualBox's wall, now said as that.** Checked on
+  VirtualBox 7.2.22: its gdb stub takes the connection and drops every request until the
+  guest has left real mode, so nothing there is ViWo's to fix. The wall names what was
+  unreadable and why; with paging off only CR0 is asked for. QEMU reads such a guest.
+- **Collection dropped every `.git`, `.venv` and `__pycache__` folder of a game without a
+  word** (found by the audit): a game shipping only compiled Python lost its `.pyc`. They are
+  game files like any other now. The folders a plugin's own tool reads instead of the raw copy
+  (Overwatch's `data`) are said at the start of the run.
+- An RPG Maker XP, VX or VX Ace run now says why its MV/MZ exporter brought nothing (`no
+  encrypted MV/MZ media (...) here`) beside `exported nothing`.
+- `[options.quickbms] scripts` is a path option: relative to the ini like the keystore.
+- Doc 12.3 said `busy` is HTTP 409 everywhere; the legacy-shaped routes answer 200 with
+  `code: busy` (doc 4.1). The doc is corrected, the routes are unchanged.
+- **The manual checks of `sqc/` files 01 to 10 were run in the real UI** (headless Edge on a
+  live server; about forty checks that had only been run by the CLI or not at all), and what
+  they found is fixed: INSTALL ALL MISSING did nothing with `auto_install = off` (it now
+  installs: it is asked for by name; RE-CHECK follows the ini); an empty SORT undo history was
+  shown as an input error (`Nothing to undo.`); a file another program holds was reported as
+  `Permission denied` (now `in use by another program`); the landing's summary was on screen
+  for 4 ms with reduced motion; an Overwatch run showed a false "optional tool not installed"
+  note; the survey's key lacked the two blob badges.
+- **Linux**: the suite passes on WSL Ubuntu-22.04, Python 3.10 (1,192 tests, 58 skipped for
+  tools not installed there). Found by it: a child ViWo had killed and not yet collected
+  counted as alive, so a started QEMU was never seen to end.
+- An independent audit of this change and of the whole code against the README's philosophy
+  was run; what it found in the change is fixed (the VirtualBox wall no longer blames real
+  mode for every unreadable register; the last copy of a deleted original leaves the cleanup
+  journal once named), and the refusals it lists that are the owner's to decide are in
+  `todo.md` section F.
+- Speed. **Every unpacker paid 1.5 ms per member for its name and containment check**, three
+  times the write itself: `ws.Names` asks once a folder (a member already on disk is still
+  looked at whole) and the check is 0.05 ms. The readers with the most members (zip/tar, VPK,
+  BSA/BA2, RGSSAD, Total War packs, XP3, RPA) make a folder once. **A content search read a
+  large file once per signature**: the hits of a file are now found in one pass (eight
+  signatures of a 1 GiB file: 9.4 s to 2.4 s), and a single signature reads its file at most
+  once per start.
+
 ## 1.45.2 (2026-12-02)
 Second profiling round, with the antivirus off (owner) so the pipeline's own costs show, and
 the main thread read by a deterministic profiler. The first round's reading of the extraction

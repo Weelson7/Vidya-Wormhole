@@ -53,6 +53,71 @@ class SeekTests(unittest.TestCase):
                         self.assertEqual(found[needle], every(data, needle, end)[:limit])
         self.assertEqual(seek.find_all(b"abc", [], 3, 5), {})
 
+    def test_property_a_signature_is_the_first_window_that_occurs_once(self) -> None:
+        """`patch_tools.signature` reads the file at most once per start (the places a shorter
+        window was found are compared, the look goes on from where it stopped) and
+        `signatures` finds several offsets' in one pass: the same answers as searching every
+        window anew, whatever the window step and the cap on places kept."""
+        from viwo.contracts import ViwoError
+        from viwo.core import patch_tools
+
+        def slow(data: bytes, offset: int) -> tuple[str, int] | None:
+            for back in (0, 8, 16, 32):
+                start = max(0, offset - back)
+                for size in range(8, 65, 4):
+                    window = data[start : start + size]
+                    if len(window) == size and every(data, window, len(data)) == [start]:
+                        return " ".join(f"{b:02X}" for b in window), offset - start
+            return None
+
+        rng, found, none, quick = random.Random(11), 0, 0, 0
+        for many, step in ((4096, 4 << 20), (2, 7), (1, 64)):
+            with (
+                mock.patch.object(patch_tools, "MANY", many),
+                mock.patch.object(seek, "STEP", step),
+            ):
+                for _ in range(150):
+                    block = bytes(rng.choice(b"ab") for _ in range(rng.randint(4, 40)))
+                    data = block * rng.randint(1, 6) + bytes(rng.randrange(256) for _ in range(30))
+                    data += block[: rng.randint(0, len(block))] * rng.randint(0, 3)
+                    offsets = [rng.randrange(len(data)) for _ in range(rng.randint(1, 4))]
+                    together = patch_tools.signatures(data, offsets)
+                    for offset, fast in zip(offsets, together):
+                        want = slow(data, offset)
+                        if want is None:
+                            with self.assertRaises(ViwoError):
+                                patch_tools.signature(data, offset)
+                            none += 1
+                        else:
+                            self.assertEqual(patch_tools.signature(data, offset), want)
+                            found += 1
+                        if fast is not None:  # the one pass answered: the same answer
+                            self.assertEqual(fast, want)
+                            quick += 1
+                        elif want is not None and want[1] == 0:  # left to `signature`: the cap
+                            self.assertGreater(
+                                len(every(data, data[offset : offset + 8], len(data))), many
+                            )
+        self.assertGreater(min(found, none, quick), 20)  # every outcome was met
+
+    def test_a_signature_reads_its_file_once_per_start_whatever_the_sizes_tried(self) -> None:
+        from viwo.core import patch_tools
+
+        class Counted(bytes):
+            read = 0
+
+            def __getitem__(self, key):
+                got = bytes.__getitem__(self, key)
+                Counted.read += len(got) if isinstance(key, slice) else 1
+                return got
+
+        twin = bytes(range(1, 61))  # the same 60 bytes at both ends: unique only at 64
+        body = twin + b"A" * 4 + bytes(200_000) + twin + b"B" * 4
+        with mock.patch.object(seek, "STEP", 4096):
+            pattern, at = patch_tools.signature(Counted(body), 0)
+        self.assertEqual((len(pattern.split()), at), (64, 0))
+        self.assertLess(Counted.read, 2 * len(body))  # 15 sizes tried, the file read once
+
     def test_a_mapped_file_and_a_cancel(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "big.bin"

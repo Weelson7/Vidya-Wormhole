@@ -136,12 +136,22 @@ def _stop_if_cancelled(run: Run) -> None:
         raise ViwoError("cancelled", "extraction cancelled")
 
 
+def _skipped(run: Run, chosen) -> set[str]:
+    """The folder names the chosen plugins' own tools read instead of the raw copy (Overwatch's
+    CASC `data`), said: never a silent skip."""
+    skip = {d.lower() for pid in chosen for d in run.rt.plugins[pid].skip_dirs()}
+    if skip:
+        said = f"Not copied raw (read by the engine's own tool): folders named {sorted(skip)}"
+        run.log(said, "prepare")
+    return skip
+
+
 def _stages(run: Run, workspace: Path) -> ExtractionResult:
     rt = run.rt
     run.log(f"Workspace: {workspace}", "prepare")
     before = snapshot(run.game)
     chosen = _select(run)
-    skip = {d.lower() for pid in chosen for d in rt.plugins[pid].skip_dirs()}
+    skip = _skipped(run, chosen)
     game_files = files_under(run.game, "game", skip)
     run.log(f"Scanning {len(game_files)} game file(s) for containers", "unpack")
     unpacked = unpack_all(rt, game_files, run.work / "unpack", run.ctx, run.cancel)

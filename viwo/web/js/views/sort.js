@@ -217,7 +217,8 @@ function trash() {
 
 function undo() {
   return act(async () => {
-    const res = await api.sort("undo", {});
+    const res = await api.sort("undo", {}).catch((err) => { if (err.code !== "not_found" || !/^Nothing to undo/.test(err.message)) throw err; });
+    if (!res) return toast("Nothing to undo.", "info");
     toast(`Undid ${String(res.undone || "action").toUpperCase()}.`, "ok");
     const prev = S.done.pop();
     if (prev?.kind === "keep") { S.kept.delete(prev.path); saveKept(); }

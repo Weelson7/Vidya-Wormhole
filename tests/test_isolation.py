@@ -142,6 +142,8 @@ class FakeDbgcStub(FakeGdbStub):
             self.mem[pa : pa + size] = int(words[2], 16).to_bytes(size, "little")
             return ""
         if words[0] == "r":
+            if words[1] not in self.regs:
+                return f"error: VERR_DBGF_REGISTER_NOT_FOUND: Register {words[1]} not found\n"
             return f"{words[1]}={self.regs[words[1]]:#018x}\n"
         return f"Syntax error: Unknown command '{words[0]}'!\n"
 
@@ -272,6 +274,13 @@ class VirtualBoxTests(unittest.TestCase):
         self.assertEqual(bytes(stub.mem[0x9000:0x9005]), b"PAGED")
         self.assertEqual(session.read_mem(0x40001000, 5), b"PAGED")
         self.assertEqual(session.write_mem(0x40003000, b"X").wall, Wall.NOT_READY)
+        del stub.regs["efer"]  # paging on: every register is needed, the missing one named
+        self.assertEqual(session.read_mem(0x40001000, 5), b"")
+        self.assertIn("unreadable (r efer", session.wall().detail)
+        self.assertNotIn("real mode", session.wall().detail)  # the console answered: no drop
+        stub.regs["cr0"] = 0x11  # paging off: an address is physical, CR0 says it all
+        self.assertEqual(session.cpu_paging(), {"dtb": 0, "mode": "phys"})
+        self.assertEqual(session.read_mem(0x9000, 5), b"PAGED")
         session.info["gdb"] = 1  # nothing listens: said, never a crash
         self.assertEqual(session.read_mem(0x40001000, 1), b"")
         self.assertIn("gdb stub", session.wall().detail)

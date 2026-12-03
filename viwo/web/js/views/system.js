@@ -58,8 +58,8 @@ function mount(root) {
   el.startup = h("div", {});
   el.prog = jobProgress("install", { logClass: "feed short" });
   el.progHost = h("div", { class: "install-prog", hidden: true }, el.prog.el);
-  el.all = btn("INSTALL ALL MISSING", (e) => busy(e.currentTarget, installAll), "primary");
-  el.recheck = btn("RE-CHECK", (e) => busy(e.currentTarget, installAll), "ghost");
+  el.all = btn("INSTALL ALL MISSING", (e) => busy(e.currentTarget, () => installAll(true)), "primary"); // asked for by name: whatever auto_install says
+  el.recheck = btn("RE-CHECK", (e) => busy(e.currentTarget, () => installAll()), "ghost");
   root.append(
     viewHead(code("system"), "SYSTEM", "What this ViWo install can do. Missing tools install themselves into third_party/ (pinned versions, checksums verified); nothing is installed anywhere else.",
       btn("REFRESH", (e) => busy(e.currentTarget, load), "ghost")),
@@ -117,7 +117,7 @@ async function runJob(kind, work, label) {
 }
 
 const installOne = (d) => runJob("install", () => api.installTool(d.id), () => `${d.label} installed`);
-const installAll = () => runJob("preflight", api.preflight, (r) => `${r.ready}/${r.total} tools ready, ${r.installed.length} installed${r.failed.length ? `, ${r.failed.length} failed` : ""}`);
+const installAll = (all = false) => runJob("preflight", () => api.preflight(all), (r) => `${r.ready}/${r.total} tools ready, ${r.installed.length} installed${r.failed.length ? `, ${r.failed.length} failed` : ""}`);
 
 function renderStats(d, deps) {
   const slots = Object.values(d.slots || {});

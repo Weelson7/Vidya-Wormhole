@@ -82,9 +82,8 @@ their folders when `av_exclusions = on` (doc 1, `viwo/core/scan_exclusions.py`).
 
 The game folder is only read. An agent installs into a marked patched copy (doc 18), made once
 and reused; the copy and the workspace pass the game-folder guard first (doc 3.1). A run on a
-process id (dump, trace, hook, profile) and `record` have no game path: their workspace is
-refused when it may be a game (a patched copy, or a folder of files that is no ViWo workspace);
-a new folder inside a game cannot be told apart there. Attaching to a running process writes nothing into the game. x64dbg debugs the
+process id (dump, trace, hook, profile) and `record` have no game path: `.runtime/` goes
+under the folder named, whatever it is (doc 3.1). Attaching to a running process writes nothing into the game. x64dbg debugs the
 game's own process, not a copy (live patching needs the real process): what the user then
 patches in the debugger, or writes back to a file from it, is the user's own action in the tool.
 
@@ -329,11 +328,17 @@ virtio-serial channel every QEMU session now gets on loopback, which needs `qemu
 guest; T3 has none and says so), kept as the original once, staged in
 `.runtime/isolation/cold/`, patched there by the cold writer (located, verified byte for byte)
 and pushed back; a set that does not plan clean writes nothing. `restore` pushes the originals
-back. The guest password comes from `VIWO_GUEST_PASSWORD` (CLI) or the request (API), is used for
+back, and with none kept says so (`note`, a warn line: nothing was patched inside this guest).
+An action with no session running answers `not_found` with its own hint (start one first).
+The API route passes the session's lines to the activity console, as the CLI prints them. The guest password comes from `VIWO_GUEST_PASSWORD` (CLI) or the request (API), is used for
 that call and is never kept, logged or said (masked in an error).
 
 **Limits** (the walls the arm does not lift): no GPU passthrough on either tier (VirtualBox's 3D
-is a translation layer, enough for apps, not for heavy Direct3D/Vulkan games); nothing hides the
+is a translation layer, enough for apps, not for heavy Direct3D/Vulkan games); a VirtualBox
+guest still in real mode is not read or written (VirtualBox 7.2.22's gdb stub takes the
+connection and drops every request until the guest has left real mode: a dropped request is
+said with that known cause, a register the console refuses by its own error;
+QEMU reads such a guest; with paging off T1 asks for CR0 alone, an address being physical); nothing hides the
 VM from a program that looks for one (that would be detection evasion, never first-party);
 kernel anti-cheat does not start in a guest; logic a server enforces stays enforced; licensing
 bound to hardware or a TPM sees a different machine; a one-time check that runs before the code

@@ -98,10 +98,9 @@ class Xp3Builtin(Unarchiver):
                     if encrypted:
                         locked += 1
                         continue
-                    target = names.target(name)
+                    target = names.place(name)
                     if target is None:
                         continue
-                    target.parent.mkdir(parents=True, exist_ok=True)
                     with open(target, "wb") as out:  # segment by segment, never all in memory
                         for segment in segments:
                             out.write(_segment(fh, *segment))

@@ -12,8 +12,6 @@ from viwo.contracts import workspace as ws
 from .pool import each
 from .ticker import Ticker
 
-SKIP_DIRS = {".git", ".venv", "__pycache__"}
-
 
 @dataclass
 class Source:
@@ -133,7 +131,7 @@ def collect(
     avoid = workspace.resolve()
     todo = []  # counted first, so the progress bar has a real total
     for source in sources:
-        for src in _walk(source.root, SKIP_DIRS | skip, avoid):
+        for src in _walk(source.root, skip, avoid):
             if cancel.cancelled:
                 return report
             todo.append((source, src))

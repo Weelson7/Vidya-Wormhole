@@ -15,7 +15,7 @@ export const ERRORS = {
   needs_decision: ["Your choice is needed", "Answer the question ViWo asked, then run again."],
   failed: ["It did not work", "The message above says why; the same line is in the activity console below."],
   cancelled: ["Cancelled", "Stopped on request. Run it again whenever you are ready."],
-  refused: ["Refused for safety", "ViWo only writes into an empty folder or one it created, never into a game folder. Pick another folder."],
+  refused: ["Refused", "The message says which rule: ViWo never writes into the game folder of a run, and moves or deletes files only in a workspace it made. Pick another folder, or switch the feature on."],
   internal: ["Something broke inside ViWo", "This is a bug, not your mistake. JOBS has the details; please report it.", ["#jobs", "JOBS"]],
 };
 const errInfo = (err) => ERRORS[err?.code] || ["Something went wrong", "Try again. The activity console at the bottom has details."];

@@ -217,11 +217,11 @@ async function apply() {
     S.sel.clear();
     const prev = S.done?.token === res.undoToken ? S.done : { applied: 0, failed: [], moved: [], more: 0 }; // one plan = one undo journal
     const moved = [...prev.moved, ...ok.map((i) => S.plan.findings[i]).map((x) => ({ a: x.action, p: x.path, to: made.get(x.path) || x.to || "" }))];
-    const held = res.skipped || []; // a file the action rests on changed since the scan
+    const held = res.skipped || []; // the action's file, or one it rests on, changed since the scan
     S.done = { token: res.undoToken, applied: prev.applied + res.applied, failed: [...prev.failed, ...(res.failed || [])], at: Date.now(),
       skipped: [...(prev.skipped || []), ...held], moved: moved.slice(0, KEEP), more: prev.more + Math.max(0, moved.length - KEEP) };
     store(S.done);
-    const why = [failed.size ? `${failed.size} failed` : "", held.length ? `${held.length} not applied: a file they rest on changed, scan again` : ""].filter(Boolean).join(" · ");
+    const why = [failed.size ? `${failed.size} failed` : "", held.length ? `${held.length} not applied: a file changed since the scan, scan again` : ""].filter(Boolean).join(" · ");
     toast(`Cleanup applied: ${fmtNum(res.applied)} file(s) moved, renamed or copied.`, why ? "warn" : "ok", why || "UNDO is available.");
     emit("workspace");
   } catch (err) {
@@ -236,7 +236,7 @@ async function undo(e) {
   e.currentTarget.disabled = true;
   try {
     const res = await asJob(() => api.sanitize("undo", { undoToken: S.done.token }), (r) => `${fmtNum(r.restored)} RESTORED`);
-    toast(`Undo: ${fmtNum(res.restored)} file(s) back where they were, ${fmtNum(res.removed || 0)} copy(ies) removed.`, res.notRestored?.length ? "warn" : "ok", res.notRestored?.length ? `${res.notRestored.length} kept (changed or gone)` : "");
+    toast(`Undo: ${fmtNum(res.restored)} file(s) back where they were, ${fmtNum(res.removed || 0)} copy(ies) removed.`, res.notRestored?.length ? "warn" : "ok", res.notRestored?.length ? `${res.notRestored.length} kept (changed, gone, or the only copy left of an original deleted from the trash)` : "");
     S.done = null;
     S.applied.clear();
   } catch (err) {
@@ -258,7 +258,7 @@ function renderDone() {
     h("div", { class: "stats" }, stat("APPLIED", fmtNum(d.applied), new Date(d.at).toLocaleTimeString()),
       stat("TO TRASH", fmtNum(count("trash", "replace")), "recoverable"), stat("RENAMED", fmtNum(count("rename"))),
       stat("COPIES", fmtNum(count("convert", "replace", "transcode")), "undo removes them"), stat("FAILED", fmtNum(d.failed.length)),
-      held.length ? stat("NOT APPLIED", fmtNum(held.length), "basis changed: scan again") : null),
+      held.length ? stat("NOT APPLIED", fmtNum(held.length), "a file changed: scan again") : null),
     h("ol", { class: "moved mono" }, d.moved.map((m) => h("li", {}, h("b", {}, m.a.toUpperCase()), h("span", { title: m.p }, m.p),
       h("i", {}, m.a === "trash" ? "→ workspace trash" : `→ ${m.to}`))), d.more ? h("li", { class: "dim" }, `+${fmtNum(d.more)} more`) : null),
     d.failed.length || held.length ? alert("warn", "NOT APPLIED", h("ul", {}, [...held, ...d.failed].map((x) => h("li", {}, x)))) : null,

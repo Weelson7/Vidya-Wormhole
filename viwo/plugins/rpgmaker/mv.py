@@ -90,8 +90,9 @@ class RpgMvExporter(Exporter):
 
     def export(self, ctx) -> Outcome:
         files = [p for p in ws.files(ctx.game_root) if p.suffix.lower() in SUFFIXES]
-        if not files:
-            return Outcome(OutcomeKind.OK, 0)
+        if not files:  # XP, VX and VX Ace (their media is in the archive) or an open MV/MZ game
+            kinds = ", ".join(sorted(SUFFIXES))
+            return Outcome(OutcomeKind.OK, 0, notes=(f"no encrypted MV/MZ media ({kinds}) here",))
         images = [p for p in files if SUFFIXES[p.suffix.lower()] == ".png"]
         key, note = verified_key(ctx.game_root, images)
         if key is None:

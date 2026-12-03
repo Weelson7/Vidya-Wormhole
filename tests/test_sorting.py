@@ -95,7 +95,8 @@ class SortSequenceTests(unittest.TestCase):
                 self.assertEqual(_tree(ws), start, case)  # every step undone, bytes and names
                 with self.assertRaises(ViwoError) as err:
                     sorting.undo(ws, history)
-                self.assertEqual(err.exception.code, "invalid_request")
+                self.assertEqual(err.exception.code, "not_found")  # no input was wrong
+                self.assertTrue(err.exception.message.startswith("Nothing to undo"))
 
     def test_undo_of_a_vanished_file_and_previews(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -147,6 +148,7 @@ class ReleasedMoveTests(unittest.TestCase):
             with (
                 mock.patch.object(sorting.shutil, "move", move),
                 mock.patch.object(sorting.time, "sleep"),
+                mock.patch.object(sorting.os, "rename"),  # the file is not held by a program
             ):
                 if held < tries:
                     sorting.move_released(Path("a"), Path("b"), tries)
@@ -158,6 +160,16 @@ class ReleasedMoveTests(unittest.TestCase):
         locked = PermissionError(13, "The process cannot access the file")
         locked.winerror = 32
         self.assertIn("in use by another program", in_use(locked))
+        denied = PermissionError(13, "Permission denied")  # what the copy fallback says
+        with (
+            mock.patch.object(sorting.shutil, "move", side_effect=denied),
+            mock.patch.object(sorting.time, "sleep"),
+            mock.patch.object(sorting.os, "rename", side_effect=locked) as asked,
+        ):  # the file's own refusal is the one said: a program holds it
+            with self.assertRaises(PermissionError) as err:
+                sorting.move_released(Path("a"), Path("b"), 3)
+        self.assertIs(err.exception, locked)
+        asked.assert_called_once_with(Path("a"), Path("a"))
         self.assertEqual(in_use(FileNotFoundError(2, "gone")), "gone")
 
 

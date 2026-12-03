@@ -139,14 +139,8 @@ def analyze_command(rt, args) -> Envelope:
 def diff_command(args) -> Envelope:
     """viwo diff OLD NEW: the A3 report beside the newer analysis unless --out says where."""
     from viwo.core.analysis import diff
-    from viwo.core.pipeline.guard import guarded, outside_games
 
     out = args.out or args.new.parent.parent / "diff" / f"{args.old.name}--{args.new.name}"
-    # first, the game-folder guard (doc 3.1); a folder of an earlier diff's two files is its own
-    if out.is_dir() and all(p.name in ("diff.json", "diff.txt") for p in out.iterdir()):
-        outside_games(out, "output folder")
-    else:
-        guarded(None, out, "output folder")
     report = diff.diff(args.old, args.new)
     out = diff.write(report, out)
     return Envelope.success({"summary": report["summary"], "outputDir": str(out)})

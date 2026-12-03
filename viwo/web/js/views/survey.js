@@ -81,7 +81,8 @@ function renderIdle() {
   fill(el.cards, panel(`${code("survey")}.C`, "HOW TO READ A SURVEY", null,
     empty("NO SURVEY YET", "Pick a game or library folder above and press SURVEY (bottom right). Each game gets a card, worst coverage first."),
     h("h4", { class: "sub-h" }, "// CATEGORIES"), categoryKey(),
-    h("p", { class: "note" }, "Coverage = asset + container + engine + carvable, as a share of data bytes (code and tiny files excluded).")));
+    h("p", { class: "note" }, "Coverage = asset + container + engine + carvable, as a share of data bytes (code and tiny files excluded)."),
+    h("p", { class: "note" }, "Unknown blobs: DENSE looks encrypted or compressed (a key, a decoder or runtime capture); STRUCTURED has a shape nothing recognizes (the DEEP survey tries the carver on it). Each card says it per blob.")));
 }
 
 async function run() {

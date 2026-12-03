@@ -2,9 +2,12 @@
 
 An entry is a move, `[now, before]` (trash, rename, renumber, the original a `replace` trashed),
 or a file the sanitizer made, `{"made": path, "sha256": digest}` (an open-format copy, a
-transcode). Undo follows the journal in reverse: a move goes back, a made file is removed only
-while it is still what was made (an edited copy stays, named). What cannot be undone stays in
-the journal, so a later undo can finish.
+transcode; with `"for": original` when a `replace` trashed that original). Undo follows the
+journal in reverse: a move goes back, a made file is removed only while it is still what was
+made (an edited copy stays, named) and, for a `replace`, only when its original is back. An
+original deleted from the trash cannot come back: its copy is all that is left, so it stays,
+is named once and leaves the journal (it is the user's file from then on). What cannot be
+undone yet stays in the journal, so a later undo can finish.
 """
 
 import json
@@ -17,9 +20,8 @@ from viwo.contracts.errors import ViwoError
 
 from . import provenance
 from .pipeline.collect import sha256
-from .pipeline.guard import guarded
 from .steps import Step
-from .workspace import write_atomic
+from .workspace import foreign, write_atomic
 
 JOURNAL = ".sanitizer/journal"
 PLAN_ID = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{6}$")
@@ -29,6 +31,18 @@ def plan_id_of(value) -> str:
     if not PLAN_ID.match(str(value)):
         raise ViwoError("invalid_request", f"not a sanitizer plan id: {value!r}")
     return str(value)
+
+
+def ours(workspace: Path) -> Path:
+    """Apply and undo move, rename and remove files: in a ViWo workspace only, never among
+    files ViWo did not write (a folder of the user's is scanned as it is, or converted first)."""
+    if foreign(workspace):
+        raise ViwoError(
+            "refused",
+            f"{workspace} is not a ViWo workspace: nothing in it is moved or deleted",
+            hint="extract a game into it first, or convert the folder into a workspace",
+        )
+    return workspace
 
 
 def ws_file(workspace: Path, rel) -> Path | None:
@@ -104,6 +118,9 @@ def _undo_one(workspace: Path, entry, back: dict, gone: set) -> bool:
         made = ws_file(workspace, entry.get("made", ""))
         if made is None or not made.is_file() or sha256(made) != entry.get("sha256"):
             return False
+        original = ws_file(workspace, entry["for"]) if entry.get("for") else None
+        if entry.get("for") and (original is None or not original.is_file()):
+            return False  # the original left the trash for good: the copy is what is left
         made.unlink()
         gone.add(entry["made"])
         return True
@@ -115,20 +132,33 @@ def _undo_one(workspace: Path, entry, back: dict, gone: set) -> bool:
     return True
 
 
+def _last_copy(workspace: Path, entry, left: list) -> bool:
+    """The copy a `replace` made, whose original is neither back nor still to come back (no
+    journaled move brings it: it left the trash for good)."""
+    if not isinstance(entry, dict) or not entry.get("for"):
+        return False
+    original = ws_file(workspace, entry["for"])
+    coming = any(isinstance(e, list) and e[1] == entry["for"] for e in left)
+    return not coming and (original is None or not original.is_file())
+
+
 def undo(workspace: Path, token: str, sink=None, cancel=None) -> dict:
     """Move every journaled file back and remove every file made; what cannot go back (or a
     cancel did not reach) stays in the journal and is named, so a later undo can finish."""
-    workspace = guarded(None, workspace)
+    workspace = ours(workspace)
     path = workspace / JOURNAL / f"{plan_id_of(token)}.json"
     if not path.is_file():
         raise ViwoError("not_found", f"nothing to undo for {token}")
     entries = json.loads(path.read_text(encoding="utf-8"))
-    left, back, gone = list(entries), {}, set()
+    left, back, gone, kept = list(entries), {}, set(), []
     step = Step(sink, "undo", "Undoing actions:", len(entries))
     try:
         for entry in reversed(entries):
             step.tick(cancel)
-            if _undo_one(workspace, entry, back, gone):
+            if _last_copy(workspace, entry, left):
+                left.remove(entry)
+                kept.append(entry["made"])
+            elif _undo_one(workspace, entry, back, gone):
                 left.remove(entry)
     finally:
         provenance.rewrite(workspace, back)
@@ -140,4 +170,4 @@ def undo(workspace: Path, token: str, sink=None, cancel=None) -> dict:
     if entries:
         step.done()
     named = [e["made"] if isinstance(e, dict) else e[0] for e in left]
-    return {"restored": len(back), "removed": len(gone), "notRestored": named}
+    return {"restored": len(back), "removed": len(gone), "notRestored": named + kept}

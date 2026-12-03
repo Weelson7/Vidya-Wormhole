@@ -92,7 +92,7 @@ export const api = {
   logs: () => v1("GET", "/api/logs"),
   clearLogs: () => v1("POST", "/api/logs/clear", {}),
   deps: () => v1("GET", "/api/dependencies"),
-  preflight: () => v1("POST", "/api/preflight", {}),
+  preflight: (install = false) => v1("POST", "/api/preflight", install ? { install: true } : {}),
   installTool: (id) => v1("POST", "/api/preflight/install", { id }),
   recipes: () => v1("GET", "/api/sanitizer/recipes"),
   sanitize: (op, body = {}) => v1("POST", `/api/sanitizer/${op}`, body),

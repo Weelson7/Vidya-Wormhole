@@ -306,8 +306,9 @@ class DynamicCommandTests(unittest.TestCase):
 
                 argv = ["--json", "--ini", ini, "capture", str(game), "--exe", str(game / "G.exe")]
                 argv += ["--workspace", str(root / "ws"), "--confirm"]
-                for quiet in (False, True):
-                    with mock.patch("viwo.core.capture.capture", side_effect=fake):
+                online = mock.patch("viwo.core.capture.policy.network_reachable", lambda: True)
+                for quiet in (False, True):  # the probe answered once for both readings
+                    with online, mock.patch("viwo.core.capture.capture", side_effect=fake):
                         code, _, err = run(["--quiet", *argv] if quiet else argv)
                     self.assertEqual(code, 0, err)
                     lines = [x for x in err.splitlines() if x.startswith("[CAPTURE:WARN]")]

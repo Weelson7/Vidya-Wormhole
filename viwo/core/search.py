@@ -19,8 +19,8 @@ from pathlib import Path
 from viwo.contracts import workspace as ws
 from viwo.contracts.errors import ViwoError
 
-from .patch_tools import address_of, pe, signature
-from .pipeline.guard import outside_games, refuse_writes_inside
+from .patch_tools import address_of, pe, signature, signatures
+from .pipeline.guard import refuse_writes_inside
 from .pipeline.ticker import Ticker, clock
 from .search_query import Query
 from .steps import tell
@@ -174,15 +174,17 @@ def _matches(buf: bytes, needles, limit: int, want: int) -> list:
 
 def _detail(path: Path, rel: str, found: list, limits: Limits) -> list[dict]:
     with open(path, "rb") as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as data:
-        image = _pe(data)
+        image, first = _pe(data), [hit[0] for hit in found[: limits.signatures]]
+        quick = dict(zip(first, signatures(data, first)))  # one pass for all of them
         return [
-            _row(data, image, (rel, *hit), i < limits.signatures, limits.context)
+            _row(data, image, (rel, *hit), i < len(first) and (quick[hit[0]] or True), limits)
             for i, hit in enumerate(found)
         ]
 
 
-def _row(data, image, hit: tuple, sig: bool, context: int) -> dict:
-    rel, start, end, label = hit
+def _row(data, image, hit: tuple, sig, limits: Limits) -> dict:
+    """`sig`: False (none asked), the signature found with the file's others, or True (find)."""
+    (rel, start, end, label), context = hit, limits.context
     before, match = data[max(0, start - context) : start], data[start:end]
     after = data[end : end + context]
     row = {"file": rel, "offset": start, "length": end - start, "encoding": label}
@@ -191,7 +193,7 @@ def _row(data, image, hit: tuple, sig: bool, context: int) -> dict:
     if image is not None:
         row |= _address(data, image, start)
     if sig:
-        row["signature"] = _signature(data, start)
+        row["signature"] = _signature(data, start, sig)
     row["patch"] = {"file": rel, "offset": hex(start), "original": row["match"]}
     return row
 
@@ -205,10 +207,10 @@ def _address(data, image: dict, offset: int) -> dict:
     return {"section": None, "rva": None, "va": None}
 
 
-def _signature(data, offset: int) -> dict:
+def _signature(data, offset: int, known=True) -> dict:
     """The unique AOB of `patch.sig` on the mapped file (a large file is never read whole)."""
     try:
-        pattern, at = signature(data, offset)
+        pattern, at = signature(data, offset) if known is True else known
     except ViwoError as exc:
         return {"error": exc.message}
     return {"pattern": pattern, "at": at}
@@ -279,13 +281,6 @@ def results_folder(target: Path, workspace: Path | None) -> Path | None:
     if home is None:
         searched = target if target.is_dir() else target.parent
         refuse_writes_inside(searched, **{"results folder": folder})
-    outside_games(folder, "results folder")
-    if not ws.has_marker(folder):
-        if folder.is_dir() and any(folder.iterdir()):
-            raise ViwoError(
-                "refused",
-                f"{folder} is not a ViWo workspace: no search results are written there",
-                hint="give an empty folder or a ViWo workspace",
-            )
-        claim(folder)
+    if not ws.has_marker(folder) and not (folder.is_dir() and any(folder.iterdir())):
+        claim(folder)  # new or empty: a workspace; one holding other files gets `.search/` only
     return folder

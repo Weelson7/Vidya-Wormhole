@@ -9,7 +9,7 @@ from viwo.core.capture.policy import CONFIRMATION, DEFAULT_AUTO
 from viwo.core.pipeline.guard import guarded
 from viwo.core.workspace import claim
 
-from .app import App, existing, failure, foreign, path_param, picked, safe
+from .app import App, existing, failure, path_param, picked, safe
 
 
 def browse_file(app: App, q: dict) -> dict:
@@ -67,7 +67,6 @@ def runtime_job(app: App, d: dict, kind: str) -> dict:
     from viwo.core.capture.runtime import RuntimeRequest, run
 
     try:
-        _ours(app)
         pid, seconds = _number(d, "pid", int, 0), _number(d, "seconds", float, 10)
     except ViwoError as exc:
         return failure(exc)
@@ -102,17 +101,6 @@ def _number(d: dict, key: str, cast, default):
         raise ViwoError("invalid_request", f"{key} must be a number, not {raw!r}") from exc
 
 
-def _ours(app: App) -> None:
-    """Runtime files go under the active workspace's .runtime/: never into a game folder or a
-    folder of the user's opened as the workspace."""
-    if foreign(app.workspace):
-        raise ViwoError(
-            "refused",
-            f"{app.workspace} is not a ViWo workspace: nothing is written into it",
-            hint="extract a game into it first, or open a workspace ViWo made",
-        )
-
-
 def runtime_routes(prefix: str) -> dict[str, Callable[[App, dict], Any]]:
     """`<prefix><kind>` -> runtime_job for every dynamic-arm kind (routes and job kinds)."""
     kinds = ("dump", "trace", "hook", "profile", "agent", "record")
@@ -142,14 +130,13 @@ def run_attach(app: App, d: dict) -> dict:
     if not key:
         return failure(ViwoError("invalid_request", "targetKey is required"))
     try:
-        _ours(app)  # the Cheat Engine table is written under the workspace
         pid = _number(d, "pid", int, 0)
     except ViwoError as exc:
         return failure(exc)
     req = AttachRequest(
         game, app.workspace, key, str(d.get("tool", "")), pid, bool(d.get("confirm"))
     )
-    return {"success": True, **attach(app.rt, req)}
+    return safe(lambda: {"success": True, **attach(app.rt, req)})
 
 
 CAPTURE_GET: dict[str, Callable[[App, dict], Any]] = {

@@ -74,10 +74,7 @@ def context_factory(rt, root: Path, work: Path, options: dict, sink):
 
 
 def empty_out(out: Path) -> None:
-    """`viwo unpack --out`: a new or empty folder the game-folder guard lets through (doc 3.1)."""
-    from viwo.core.pipeline.guard import guarded
-
-    guarded(None, out, "output folder")
+    """`viwo unpack --out`: a new or empty folder, so nothing of the user's is mixed in."""
     if out.exists() and any(out.iterdir()):
         raise ViwoError("refused", f"{out} is not empty")
 
@@ -121,6 +118,7 @@ def _repack(rt, args) -> Envelope:
 
 def _sanitize(rt, args) -> Envelope:
     from viwo.core import sanitizer
+    from viwo.core.sanitizer_journal import ours
     from viwo.core.sanitizer_rules import collect_rules
 
     if not args.workspace.is_dir():
@@ -130,6 +128,8 @@ def _sanitize(rt, args) -> Envelope:
         with held(args.workspace):  # it moves files back: busy while another run holds it
             return Envelope.success(sanitizer.undo(args.workspace, args.undo, sink))
     rules = collect_rules(rt)
+    if args.apply:  # it moves files: said before the plan is written there
+        ours(args.workspace)
     with held(args.workspace) if args.apply else nullcontext():  # a plan only reads
         result = sanitizer.plan(args.workspace, sink, rules=rules, recipe=args.recipe)
         if not args.apply:

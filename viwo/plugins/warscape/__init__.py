@@ -72,10 +72,9 @@ class PackBuiltin(Unarchiver):
                 for name, offset, size in entries(fh):
                     if ctx.cancel.cancelled:
                         break
-                    target = names.target(name)
+                    target = names.place(name)
                     if target is None:
                         continue
-                    target.parent.mkdir(parents=True, exist_ok=True)
                     fh.seek(offset)
                     with open(target, "wb") as out:
                         for left in range(size, 0, -(1 << 20)):

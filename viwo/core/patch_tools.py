@@ -11,6 +11,7 @@ from viwo.contracts.slots import Backend, SlotDefinition
 from viwo.contracts.types import DependencySpec
 
 from .carve.seek import find as stepped
+from .carve.seek import find_all
 
 KEYSTONE = DependencySpec.of("keystone")
 CAPSTONE = DependencySpec.of("capstone")
@@ -145,24 +146,48 @@ def around(data: bytes, offset: int, new: bytes) -> dict[str, list[str]]:
     }
 
 
+MANY = 4096  # places of a window kept to narrow down as it grows; more: left to `signature`
+
+
 def signature(data: bytes, offset: int, length: int = 8, limit: int = 64) -> tuple[str, int]:
     """(AOB pattern, at) unique in the file that locates `offset`: the bytes from the offset on,
-    grown until they occur once; if 64 bytes never do, windows that start earlier are tried.
-    `data` may be a mapped file (content search): only slices and `find` are used."""
+    grown until they occur once (overlapping occurrences counted, as a patch set's pattern
+    matches); if 64 bytes never do, windows that start earlier are tried. The file is read at
+    most once per start: a longer window can only be where the shorter one was, so the places
+    found are compared, and the look goes on from where the shorter one stopped. `data` may
+    be a mapped file: it is read window by window (`carve/seek.py`), never held whole."""
     for back in (0, 8, 16, 32):
-        start = max(0, offset - back)
+        start, others, looked = max(0, offset - back), [], 0
         for size in range(length, limit + 1, 4):
-            window = data[start : start + size]
-            if len(window) == size and _once(data, window):
+            window = bytes(data[start : start + size])
+            if len(window) != size:
+                break
+            others = [at for at in others if data[at : at + size] == window]
+            while not others and looked >= 0:  # no other place known: look on
+                looked = stepped(data, window, looked)
+                others += [looked] if looked >= 0 and looked != start else []
+                looked += 1 if looked >= 0 else 0
+            if not others:
                 return " ".join(f"{b:02X}" for b in window), offset - start
     raise ViwoError("failed", f"no unique signature of up to {limit} bytes around {offset:#x}")
 
 
-def _once(data, window: bytes) -> bool:
-    """`window` occurs exactly once, overlapping occurrences counted, as a patch set's pattern
-    matches (`bytes.count` skips overlaps: in `90 90 90` it finds `90 90` once)."""
-    if isinstance(data, (bytes, bytearray)):
-        first = data.find(window)
-        return first >= 0 and data.find(window, first + 1) < 0
-    first = stepped(data, window)  # a mapped file: `mmap.find` walks it byte by byte and holds
-    return first >= 0 and stepped(data, window, first + 1) < 0  # the interpreter (carve/seek.py)
+def signatures(data, offsets: list[int], length: int = 8, limit: int = 64) -> list:
+    """`signature` for several offsets of one file in one pass over it (a content search asks
+    for one per hit, and a pass per hit was most of a large file's time): every place each
+    offset's first bytes occur is found together, a longer window is compared at those places.
+    None where this way gives no answer (bytes that are everywhere, or never unique from the
+    offset on): `signature` decides those."""
+    firsts = {offset: bytes(data[offset : offset + length]) for offset in offsets}
+    places = find_all(data, set(firsts.values()), len(data), MANY + 1)
+    sizes = range(length, limit + 1, 4)
+    return [_grown(data, offset, places[firsts[offset]], sizes) for offset in offsets]
+
+
+def _grown(data, offset: int, places: list[int], sizes: range) -> tuple[str, int] | None:
+    for size in sizes if len(places) <= MANY else ():
+        window = bytes(data[offset : offset + size])
+        places = [at for at in places if data[at : at + size] == window]
+        if len(window) == size and places == [offset]:
+            return " ".join(f"{b:02X}" for b in window), 0
+    return None

@@ -19,7 +19,6 @@ from viwo.contracts.types import Outcome
 
 from .. import patchsets
 from ..context import core_context
-from ..pipeline.guard import outside_games
 from . import coldguest, guest, live, patching, transit
 from .qemu_session import NAME
 
@@ -84,9 +83,7 @@ ONE_SHOT = "Isolation session is up for this command only; it closes by itself w
 def start(rt, req: IsolateRequest, say=None, up: str = HELD):
     """Boot the target under a tier and leave it running. Returns (what to tell the user, the
     session): the caller that owns the guest process keeps the session to watch or stop it.
-    `up` is the line said once it runs. `.runtime/isolation/` never lands in a game the guard
-    knows (doc 3.1)."""
-    outside_games(req.workspace, "workspace")
+    `up` is the line said once it runs."""
     if (running := _rejoin(rt, req.workspace, say, missing_ok=True)) is not None:
         running[0].release()
         raise ViwoError("busy", "a session already runs in this workspace", hint="isolate stop")
@@ -179,7 +176,10 @@ def _rejoin(rt, workspace: Path, say, missing_ok: bool = False):
         if missing_ok:
             return None
         why = session.error if isinstance(session, Outcome) else "none was started here"
-        raise ViwoError("not_found", f"no isolation session runs in this workspace ({why})")
+        hint = "start one first: `viwo isolate start`, or START under RUNTIME > ISOLATION"
+        raise ViwoError(
+            "not_found", f"no isolation session runs in this workspace ({why})", hint=hint
+        )
     return session, record
 
 

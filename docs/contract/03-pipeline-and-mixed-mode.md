@@ -43,43 +43,37 @@ the work moves to another stage, the one it leaves says how long it took (`unpac
 02 s`), and the run closes with its total and the time per stage (`Time: ...`). The CLI puts
 the time of day before every progress line; WolvenKit's own output is relayed as it comes.
 
-**The game-folder guard** (`pipeline/guard.py` `guarded`). It is the one way a writer gets the
-folder it writes into, and it always runs first, before any lock, claim, copy or work: the
-extraction's and the capture's workspace, the patched copy of repack, patch, mod apply and the
-runtime agents (`roundtrip.prepare_copy`, also when it reuses a copy), the analysis workspace
-(`analysis._pick`, the gate of every analysis run and handoff), the attach tools' workspace,
-every dynamic run's `.runtime/` (`capture/runtime.py` `run` and `runtime_dir`) and the
-sanitizer's workspace. With the game known, the folder must not be the game folder, lie inside
-it or hold it (ViWo's temp folder may hold it). No marker switches it off: an install that a
-patched copy was copied over carries `.viwo-patched/` and is still the game. Every game the
-guard is given this way is **remembered** (`viwo-data/games.json`, beside the temp folder, the
-1000 most recent; a register that cannot be written is a warning in the log, never a failed
-run). With or without a game the guard then compares the folder with the games it knows
-without being told (`outside_games`): a run's own game path never makes another game
-writable, so a game ViWo was given stays read-only whichever game a later run is about. A
-folder that is one, lies in one (a new or empty folder included) or holds one is refused
-whatever marker it carries: every remembered game; a Steam library (`steamapps` in the path,
-or held by the folder); an install whose root carries its store's marks (Epic's `.egstore/`,
-GOG's `goggame-*.info`), the folder itself or a parent; a patched copy, the folder itself or a
-parent. One exception: the target of a patched copy (repack, patch, mod apply, the runtime
-agents) may itself be a patched copy, which is reused or patched in place; its own marker, the
-store marks copied with the game and its own entry in the register (a copy extracted to check
-it is remembered) do not refuse it, but a folder inside it, or a workspace that is one, is
-refused. Without a game (dump, trace, hook, profile and record take a process id; sanitize
-takes a workspace; `viwo unpack --out` and `viwo diff --out` take an output folder) a folder
-holding files of its own that is no ViWo workspace is refused too (a game or the user's own
-files: ViWo cannot tell them apart). `diff --out` may hold its own two files from an earlier
-diff; `unpack --out` must be new or empty besides. The writers that take a target of their own
-run `outside_games` on it: the search report folder (doc 6.7), the isolation session's
-workspace (`.runtime/isolation/`, doc 11.8), the media merger's output folder, save-remaining's
-destination, a folder converted into a workspace (doc 4.3), a mod zip (doc 18) and the
-diagnostics zip; so does every API call that writes into the active workspace (trash, restore,
-delete, sort, cleanup), so a workspace made inside a game before it was known is not written
-either. What stays out of reach: a game ViWo was never given, from no store with marks, that is
-no patched copy. A remembered folder that is no game (a library root given as the game) is
-named in the refusal's hint with the register to remove it from. The API runs the same guard
-before it claims a workspace or takes the lock of a patched copy. A refusal is `refused` (CLI
+**The game-folder guard** (`pipeline/guard.py` `guarded`). One guarantee, and no more
+(owner, 2026-12-03; README "Philosophy" 3 and 6): **the folder given to a run as its game is
+never written.** `guarded` is the one way a writer gets the folder it writes into, and it runs
+first, before any lock, claim, copy or work: the extraction's and the capture's workspace, the
+patched copy of repack, patch, mod apply and the runtime agents (`roundtrip.prepare_copy`, also
+when it reuses a copy), the analysis workspace (`analysis._pick`, the gate of every analysis
+run and handoff), the attach tools' workspace and every dynamic run's `.runtime/`. The folder
+must not be the game folder, lie inside it or hold it (a workspace that held the game would
+have it among its groups, which `replace` clears; ViWo's temp folder may hold it). No marker
+switches that off: an install a patched copy was copied over carries `.viwo-patched/` and is
+still the game of the run it is given to. A mod zip is not written into its game, a search
+report not into the folder searched (unless that is a workspace). A refusal is `refused` (CLI
 exit 3) and names the folder, why, and what to choose instead.
+
+Nothing else is refused for what it may be. ViWo keeps no list of games, reads no store's
+marks and judges no folder: a workspace or a patched copy in a Steam library, beside or inside
+another game, in a store install, in a folder of the user's own files, goes where the user
+says, and a run that has no game path (dump, trace, hook, profile, record on a process id;
+`viwo diff --out`) has nothing to compare with. What remains are rules about the user's own
+files, not about games, each said when it refuses:
+- An extraction, a capture and a patched copy put groups of files into their target, so the
+  target is new, empty, or one ViWo made (doc 4.3; `--on-existing` decides for a workspace).
+- Moving, renaming and deleting (SORT, the trash, a cleanup's apply and undo, a folder's
+  conversion) happen in a ViWo workspace only: `<folder> is not a ViWo workspace: nothing in
+  it is moved or deleted`. A folder becomes one by an extraction into it or by converting it
+  (doc 4.3).
+- `viwo unpack --out` takes a new or empty folder.
+ViWo's own dot-folders (`.analysis/`, `.runtime/`, `.search/`, `.changes/`, `.sanitizer/` for
+a plan) are written into any folder named as the workspace: a new or empty one becomes a
+workspace, one holding other files is left as it is and gets the dot-folder beside them,
+without a lock file.
 
 ## 3.2 Request
 

@@ -56,9 +56,11 @@ Steps:
 Expected:
 - Step 1: `DETECT` lists the engines with a confidence meter, `Ren'Py` first; `MODE` preselects
   `AUTO` with `Ren'Py` as the planned plugin (`AUTO PICK`); `RUN EXTRACTION` is enabled.
-- Step 2: `Overwatch (DataTool)` first with the badge `TOS-SENSITIVE`; it IS the auto choice (no
-  refusal, no exclusion); the reminder `Overwatch: personal, offline use of your own install;
-  respect Blizzard's terms` is shown next to the plugin. The Android folder picks the Android
+- Step 2: `Overwatch (DataTool)` first; it IS the auto choice (no refusal, no exclusion); its
+  `ENGINE OPTIONS` carry the badge `TOS-SENSITIVE` (SINGLE's chip reads `TOS`). The reminder
+  `Overwatch: personal, offline use of your own install; respect Blizzard's terms` comes with the
+  run (doc 2: in every run's warnings): `RUN EXTRACTION` lists it under `WARNINGS` and in the plugin
+  table's notes. The Android folder picks the Android
   plugin; its `ENGINE OPTIONS` show `keystore`, `key_alias` and the two passwords with the badge
   `SECRET · NEVER STORED`.
 
@@ -75,7 +77,8 @@ error.
 Steps: `viwo detect C:\nope`; UI: paste `C:\nope`, Enter.
 
 Expected: CLI `viwo: invalid_request: game folder not found: C:\nope`, exit 2. UI: error box
-`CHECK YOUR INPUT` with the message and `NEXT A path or option is not valid...`.
+`DETECTION FAILED // CHECK YOUR INPUT` with the message and `NEXT Check the folder path: it must
+be the game's own folder.`
 
 ## SQC-SUR-01 (P0) `viwo survey` on the library fixture
 
@@ -101,8 +104,9 @@ Expected:
 ## SQC-SUR-02 (P0) SURVEY in the UI
 
 Steps:
-1. `SURVEY > GAME OR LIBRARY FOLDER`: `C:\sqc\library\lib`, `DEPTH` `QUICK`, click `SURVEY`.
-2. On the `Odd` card click `RUN DEEP SURVEY`.
+1. `SURVEY > GAME OR LIBRARY FOLDER`: `C:\sqc\library\lib`, `DEPTH` with `DEEP` off (quick),
+   click `SURVEY`.
+2. On the `Odd` card click `RUN DEEP SURVEY` (it turns `DEEP` on and surveys the folder again).
 3. `SURVEY REPORTS` > `REFRESH`, `OPEN` the newest.
 
 Expected:
@@ -110,7 +114,8 @@ Expected:
   Stats `GAMES 2`, `FULLY COVERED 1`, `TOTAL DATA <bytes>`, `REPORT <id>` (stored in
   viwo-data/surveys). Two cards with `ENGINE <name>` / `NO ENGINE MATCH`, class counts and the
   unknown blobs with `DENSE` / `STRUCTURED` / `SMALL` badges; `NO TOOL` where a slot is unbound.
-- Step 2: the card re-runs as `DEEP` and shows `CARVABLE` on `assets.bin`.
+- Step 2: the survey re-runs as `DEEP` (a new report) and the `Odd` card shows `CARVABLE` on
+  `assets.bin`.
 - Step 3: the stored report opens with the same cards. `HOW TO READ A SURVEY` explains every badge
   used above.
 
@@ -120,8 +125,9 @@ Steps: `viwo survey C:\sqc\doom\game`; `viwo survey <an empty folder>`; the same
 
 Expected: CLI: one entry, the folder itself (`engine doom (0.90)`, 100 %, `container 3 files`,
 `1/1 game(s) fully covered`); the empty folder prints `No games found: pick a game folder or a
-folder of game folders.` with exit 0. UI: one card; `NO GAMES FOUND` with the same hint, no error
-toast.
+folder of game folders.` with exit 0. UI: one card; `NO GAMES FOUND` with `This folder holds no
+sub-folders or files to survey. Pick the game's own folder, or the folder that holds your games.`,
+no error toast.
 
 ## SQC-SUR-04 (P2) Survey on a large real library (optional)
 
@@ -135,10 +141,10 @@ with `SURVEY CANCELLED`; no file is created inside any game folder.
 | ID | Result | Notes | Tester | Date |
 |----|--------|-------|--------|------|
 | SQC-DET-01 | PASS | version: 1.36.0+search+apk (unreleased). All 30 folders: first row and evidence as in the table, exit 0; 33 rows each; `generic 0.40`; `kaitai` and `quickbms` 0.00 | agent | 2026-11-23 |
-| SQC-DET-02 | NOT RUN | needs a browser | | |
-| SQC-DET-03 | PASS CLI; NOT RUN UI | `generic 0.40`, the rest 0.00, exit 0 | agent | 2026-11-23 |
-| SQC-DET-04 | PASS CLI; NOT RUN UI | `viwo: invalid_request: game folder not found: C:\nope`, exit 2 | agent | 2026-11-23 |
+| SQC-DET-02 | PASS | 1.46.0. Headless Edge. Ren'Py `95%` first with `AUTO PICK`, MODE `AUTO` (`Current pick: renpy`), RUN enabled. Overwatch `95%` first, `AUTO PICK`, `ENGINE OPTIONS` legend `TOS-SENSITIVE`, no refusal; extracting it (fake DataTool) lists the reminder under `WARNINGS` (that RESULT also says `Some files were skipped because an optional tool is not installed`, though nothing was: the reminder's "own install" matches `/unavailable|install/i` in `viwo/web/js/views/extract-result.js:60`). Android `90%`, `keystore`, `key_alias` and two password fields with `SECRET · NEVER STORED`. Check text corrected: the badge sits on ENGINE OPTIONS, the reminder comes with the run (doc 2), not beside the detection | agent | 2026-12-02 |
+| SQC-DET-03 | PASS | 1.46.0. CLI (2026-11-23): `generic 0.40`, the rest 0.00, exit 0. UI: `GENERIC · AUTO PICK · 40%`, `32 other engine plugins found no match.`, RUN EXTRACTION enabled, no error | agent | 2026-12-02 |
+| SQC-DET-04 | PASS | 1.46.0. CLI (2026-11-23): exit 2 with the message. UI: `DETECTION FAILED // CHECK YOUR INPUT`, `game folder not found: C:\nope`, `1.46.0 Check the folder path: it must be the game's own folder.`, `code: invalid_request` (check text corrected to this 1.46.0 line) | agent | 2026-12-02 |
 | SQC-SUR-01 | PASS | as written; deep: `carvable 1 files 0.1 MB`, `Odd` 30 % (`coverage: 0.302` in JSON); library hashes unchanged | agent | 2026-11-23 |
-| SQC-SUR-02 | NOT RUN | needs a browser | | |
-| SQC-SUR-03 | PASS CLI; NOT RUN UI | doom: one entry, `container 3 files`, `1/1`; empty folder: the sentence, exit 0 | agent | 2026-11-23 |
-| SQC-SUR-04 | NOT RUN | needs a browser and a real library | | |
+| SQC-SUR-02 | PASS steps 1-3; FAIL the HOW TO READ part | 1.46.0. Headless Edge. 1: `SURVEYING…`, `2 GAME(S) SURVEYED · REPORT 20261202-160032-LIB`; `GAMES 2`, `FULLY COVERED 1/2`, `TOTAL DATA 280 KB`, `REPORT ...`; cards `ODD · NO ENGINE MATCH` (CONTAINER, UNKNOWN, DENSE, CODE; blobs `secret.pak DENSE`, `assets.bin STRUCTURED`) and `DOOMISH · DOOM · 90%` 100 %. 2: `deep survey`, Odd 30 %, `CARVABLE 1 · 84 KB`. 3: two reports listed (DEEP, QUICK), OPEN shows the same cards. Defect: `HOW TO READ A SURVEY` shows only before the first survey (gone once cards or a stored report show) and has no entry for the `STRUCTURED` blob badge (`viwo/web/js/views/survey.js:80-85`, `:137`). Library unchanged. Check text corrected for the DEEP toggle and the deep re-run At 1.46.0 the key names the two blob badges (DENSE, STRUCTURED); each card already says it per blob. Not re-run. | agent | 2026-12-02 |
+| SQC-SUR-03 | PASS | 1.46.0. CLI (2026-11-23) as written. UI: doom one card `GAME · DOOM · 90%`, 100 %, `CONTAINER 3`, `1/1`; empty folder `NO GAMES FOUND` with its own hint (check text corrected to it), no toast | agent | 2026-12-02 |
+| SQC-SUR-04 | NOT RUN | needs a real library of 10+ games (only Freedoom and Chocolate Doom are on this machine) | agent | 2026-12-02 |

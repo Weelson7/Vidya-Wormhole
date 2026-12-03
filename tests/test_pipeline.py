@@ -54,6 +54,20 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(len(lines), result.copied_files)
         self.assertTrue(all(json.loads(line)["sha256"] for line in lines))
 
+    def test_folders_named_like_tooling_are_game_files_too(self) -> None:
+        """`.git`, `.venv` and `__pycache__` were dropped without a word: a game that ships
+        only compiled Python lost its code."""
+        game = self.root / "pygame"
+        for rel in ("__pycache__/main.cpython-310.pyc", ".git/config", ".venv/pyvenv.cfg",
+                    "lib/__pycache__/deep.pyc", "data.txt"):  # fmt: skip
+            (game / rel).parent.mkdir(parents=True, exist_ok=True)
+            (game / rel).write_bytes(rel.encode())
+        result = run_extract(self.rt, game, self.root / "ws-py")
+        files = tree_hashes(self.root / "ws-py", skip_reserved=True)
+        self.assertEqual(result.copied_files, 5, sorted(files))
+        self.assertLessEqual({"pyc/main.cpython-310.pyc", "pyc/deep.pyc", "cfg/pyvenv.cfg"},
+                             set(files))  # fmt: skip
+
     def test_unreadable_file_is_a_warning_not_a_crash(self) -> None:
         real = collect.sha256
 

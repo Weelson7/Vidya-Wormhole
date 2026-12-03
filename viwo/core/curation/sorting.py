@@ -16,7 +16,6 @@ from viwo.contracts.os import FileSystemPolicy
 
 from .. import provenance
 from ..media import IMAGE, TEXT, media_type  # noqa: F401  (the sort filters use the sets)
-from ..pipeline.guard import outside_games
 from .trash import area
 
 TEXT_BYTES = frozenset(range(32, 127)) | {9, 10, 13} | frozenset(range(128, 256))  # UTF-8
@@ -138,7 +137,8 @@ def move_released(src: Path, dest: Path, tries: int = 10):
             return shutil.move(str(src), str(dest))
         except PermissionError:
             if attempt == tries - 1:
-                raise
+                os.rename(src, src)  # held by a program: raises its own refusal (error 32), the
+                raise  # cause `shutil.move`'s copy fallback replaced with "Permission denied"
             time.sleep(0.2)
 
 
@@ -187,7 +187,7 @@ def _restore(src: Path, dest: Path) -> Path:
 
 def undo(workspace: Path, history: list[dict]) -> dict:
     if not history:
-        raise ViwoError("invalid_request", "No actions to undo")
+        raise ViwoError("not_found", "Nothing to undo", hint="no SORT action is left to take back")
     last = history.pop()
     action, root = last.get("action", ""), workspace.resolve()
     if action == "keep":
@@ -207,7 +207,6 @@ def undo(workspace: Path, history: list[dict]) -> dict:
 def save_remaining(workspace: Path, encoded_paths: list[str], destination: Path) -> dict:
     if not destination.is_dir():
         raise ViwoError("invalid_request", f"Destination folder does not exist: {destination}")
-    outside_games(destination, "destination folder")  # never into a game it knows (doc 3.1)
     moved, skipped, failures = 0, 0, []
     for encoded in encoded_paths:
         try:

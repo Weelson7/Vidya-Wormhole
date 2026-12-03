@@ -22,7 +22,10 @@ becomes an option.
 
 ## Engineering rules
 - The game folder is read-only. Extraction copies; repack, patch sets, mods and runtime agents
-  write a separate, marked patched copy (`.viwo-patched/`). Nothing writes into a game folder.
+  write a separate, marked patched copy (`.viwo-patched/`). Nothing writes into the game
+  folder of a run, and that is the guard's whole reach (owner, 2026-12-03): ViWo keeps no list
+  of games and refuses no place for what it may be (a Steam library, another game, a folder of
+  the user's own); where a workspace or a copy goes is the user's call (doc 3.1).
 - Never silent (owner's rule): a fallback to the spare, an empty export, a skipped or unreadable
   file is said in the CLI and the GUI (`Outcome.fallback`, warn events).
 - Minimal prompts (owner's rule, critical): whatever a tool needs on first run or after a config

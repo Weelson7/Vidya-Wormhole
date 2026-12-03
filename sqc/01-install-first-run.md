@@ -79,7 +79,7 @@ Expected:
   `LOCAL-FIRST // 127.0.0.1 // THE GAME FOLDER IS NEVER WRITTEN`.
 - Log box: first `Loaded <n> engine plugins, <m> formats`, then one line per check in the form
   `Checking <label> (i/N): found <version>` or `Checking <label> (i/N): missing`; N equals the
-  number of DEPENDENCY rows of `viwo slots` (59 on Windows with the shipped ini).
+  number of DEPENDENCY rows of `viwo slots` (63 on Windows with the shipped ini).
 - During the checks the bar is determinate and the counter at the right reads `i / N`.
 - Then `Installing missing tools (i/M): <label>` lines, each followed by `Installing <label> into
   <home>\third_party` and `Downloading <file>, KB: x / y` lines; the counter shows `<file> · x /
@@ -191,8 +191,8 @@ Steps (offline: a copy of `startup.ini` in its own empty folder, so nothing is i
    `viwo serve --no-browser` again.
 
 Expected:
-- Step 2: the `[CORE:CHECK] Checking <label> (i/59): ...` lines and `[CORE:READY] Ready:
-  <n>/59 tools available` print in the terminal, then `viwo: strict_preflight is on and these
+- Step 2: the `[CORE:CHECK] Checking <label> (i/63): ...` lines and `[CORE:READY] Ready:
+  <n>/63 tools available` print in the terminal, then `viwo: strict_preflight is on and these
   formats have no tool:` followed by one `  plugin <id>: <slot> has no backend (tool missing)`
   line per unbound plugin slot (among them `plugin godot: unarchive.pck`, `plugin quickbms:
   unarchive.bms`, `plugin unreal: unarchive.upak`, `plugin overwatch: export.overwatch`);
@@ -213,11 +213,11 @@ http://127.0.0.1:8191/`, `Workspace: ...`); the page answers; Ctrl+C stops it wi
 | SQC-INST-01 | PASS steps 3-4; NOT RUN steps 1-2 | version: 1.36.0+search+apk (unreleased). Steps 1-2 need a fresh venv and network (pip): not done; the existing 3.10.6 venv was used. Step 3: the guide as written, exit 0. Step 4: `ok: true`, `os: windows`, 33 plugins as listed | agent | 2026-11-23 |
 | SQC-INST-02 | PASS | from an empty home (`--ini C:\sqc-a\home\startup.ini`): `unarchive.pck`, `unarchive.upak`, `unarchive.utoc`, `unarchive.bms`, `capture.gpu`, `export.overwatch`, `decode.rpyc` unbound; `unarchive.rar sevenzip-cli (promoted)` (system 7-Zip on PATH); 59 dependency rows, py7zr/unrpa/unitypy/lz4/pillow found; exit 0. `uber-apk-signer` has no row (SQC-DEP-10) | agent | 2026-11-23 |
 | SQC-INST-03 | PASS | `OK:` with the 13 paths, exit 0 | agent | 2026-11-23 |
-| SQC-INST-04 | NOT RUN | needs a browser, eyes and the network (the startup installer downloads) | | |
+| SQC-INST-04 | NOT RUN | 1.46.0. Needs the network (the startup installer downloads). The landing itself (logo, stage line, determinate bar, `i / 63` counter, footer, JOBS `STARTUP CHECK` SUCCEEDED) was seen without installs in SQC-INST-06/-09; N is now 63 (check text corrected from 59) | agent | 2026-12-02 |
 | SQC-INST-05 | NOT RUN | needs SQC-INST-04's install (download) | | |
-| SQC-INST-06 | NOT RUN | needs a browser | | |
-| SQC-INST-07 | NOT RUN | needs a browser and eyes | | |
-| SQC-INST-08 | NOT RUN | needs a browser and a blocked network | | |
-| SQC-INST-09 | NOT RUN steps 1-2; PASS step 3 | landing needs a browser. Step 3 (API, `auto_install = off`, the real-tools ini): `installed: []`, `failed: []`, `ready: 40`, `total: 59` | agent | 2026-11-23 |
-| SQC-INST-10 | PASS step 2; NOT RUN step 3 | step 2: 59 check lines, `Ready: 11/59 tools available`, the strict list (17 plugin slots, godot/quickbms/unreal/overwatch among them), exit 4. Step 3 needs the installed tools in the checkout's own `third_party\` | agent | 2026-11-23 |
-| SQC-INST-11 | PASS start; NOT RUN Ctrl+C | `python Start.py --port 8191 --no-browser`: both lines, the page answered. A console Ctrl+C cannot be sent from the harness (CTRL_BREAK gave 0xC000013A), so the exit code on Ctrl+C is not checked | agent | 2026-11-23 |
+| SQC-INST-06 | PASS steps 1-2; NOT RUN the all-found part | 1.46.0. Headless Edge, scratch home (`auto_install = off`, the main checkout's tools through `[tools]`). F5: no landing, back on `#system`. New tab: the landing runs again, 63 check lines, `43/63 tools ready.`, on screen 2.3 s. "Every tool `found` except the on-demand ones" needs SQC-INST-04's full install (the main checkout lacks some pins: frida-tools, soundcard, unicorn, volatility3 among them) | agent | 2026-12-02 |
+| SQC-INST-07 | PASS motion; FAIL summary | 1.46.0. `prefers-reduced-motion: reduce` emulated: landing animation `none` (no tin/lout fade), bar `none` (no scan), lines not animated, bar determinate, lines appear. But the closing summary `43/63 tools ready.` is on screen 4 ms (normal motion: about 460 ms, only during the fade): the 1.2 s hold counts from the landing's start, so a check longer than 1.2 s leaves no hold (`viwo/web/js/landing.js:103`, `:107`) Fixed at 1.46.0 (the summary is held 460 ms with reduced motion too); not re-run in a browser. | agent | 2026-12-02 |
+| SQC-INST-08 | NOT RUN | needs a blocked network (a firewall rule for python.exe needs elevation, or the cable out) | agent | 2026-12-02 |
+| SQC-INST-09 | PASS | 1.46.0. Steps 1-2: scratch home with `auto_install = off` and vgmstream left to the automatic lookup (stands in for deleting `third_party\vgmstream`): landing `Checking vgmstream-cli (28/63): missing`, no `Installing` line, `41/63 tools ready.`; SYSTEM row `NOT INSTALLED` with `INSTALL`. Step 3 (2026-11-23): `installed: []`, `failed: []`, `ready: 40`, `total: 59` | agent | 2026-12-02 |
+| SQC-INST-10 | PASS | 1.46.0. Step 3: scratch home with the main checkout's tools through `[tools]` (stands in for the checkout's own `third_party\`), `strict_preflight = on`, `auto_install = off`: 63 check lines, `Ready: 43/63 tools available`, then the two startup lines; the server ran until stopped. Step 2 (2026-11-23): exit 4 with the strict list. Check text corrected 59 -> 63 | agent | 2026-12-02 |
+| SQC-INST-11 | PASS | 1.46.0. Ctrl+C: a real CTRL_C_EVENT (a helper attached to the server's own hidden console, `GenerateConsoleCtrlEvent`) to `viwo --ini <scratch> serve --no-browser` while the page answered: exit code 0. `Start.py` runs the same `main(["serve", ...])` but takes no `--ini`, so it was not started against the worktree's ini again; its start was checked on 2026-11-23 | agent | 2026-12-02 |

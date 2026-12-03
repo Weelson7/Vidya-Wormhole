@@ -149,7 +149,8 @@ that only prints its usage) is never started for a version: its version stays em
   `pluginOptions` (the UI's secret fields).
 - A `[hooks]` key that is not `timeout`, `before_<kind>` or `after_<kind>` (a job kind of doc
   12.3, or `any`), or a `timeout` that is no number: a problem, then ignored (60 s kept).
-- Paths are relative to the ini's folder.
+- Paths are relative to the ini's folder: `[tools]`, `[server]`, `custom_dirs`, and every
+  `[options.<plugin>]` value its plugin declares as a `path` (`[options.android] keystore`).
 - `viwo config check FILE...` applies the rules strictly (file names of distros, known sections,
   plugins, slots and backends, no secrets) and exits 2 on any problem; a test keeps the generated
   distros in sync with the registry.

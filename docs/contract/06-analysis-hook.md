@@ -132,14 +132,15 @@ game: x64dbg and Cheat Engine work on the game itself and are the dynamic arm's 
 ## 6.5 Rules
 
 - Output goes only to `<workspace>/.analysis/<backend id>/<target key>/`, emptied before a rerun,
-  never into the extension groups.
+  never into the extension groups. The workspace is any folder but the game's own (doc 3.1):
+  in one holding files of the user's own, `.analysis/` is written beside them, by the CLI and
+  the server alike.
 - The input is a copy: the game folder and the original binary are never written.
 - `memory_image` targets are the Windows minidumps of a folder given as the game, the folder
   `viwo dump` wrote (`<workspace>/.runtime/dump/<pid>-<stamp>/`) or any other: the generic
   plugin proposes every `.dmp` that starts with `MDMP`, and `analysis.memory` (Ghidra) takes
   them. Like every analysis, the workspace may not hold the folder given as the game: analyse a
-  dump into another workspace. A dump folder inside a ViWo workspace is never remembered as a
-  game (doc 3.1). The Linux dump (`<pid>.mem`, every readable mapping back to back, and
+  dump into another workspace. The Linux dump (`<pid>.mem`, every readable mapping back to back, and
   `regions.json`) is no target: no pinned tool reads that layout. The extras of a kind are the
   other analyzers: the kind's own backend bound to another slot (Ghidra) is not one.
 - The UI states once that the user is responsible for having the right to analyse the binaries
@@ -188,7 +189,9 @@ only reads, takes no workspace lock and runs nothing.
   patch {file, offset, original}}`; in a PE also `{section, rva, va}` (`patch_tools.pe`,
   `address_of`; null outside every section: the headers, an overlay); for the first
   `--signatures` hits of a file (default 8) `signature {pattern, at}`, the unique AOB of
-  `patch.sig` (`patch_tools.signature`, read through a mapping of the file), or `{error}` when
+  `patch.sig` (`patch_tools.signatures`: the hits of one file found in one pass over its
+  mapping, a longer window compared where the shorter one was; a hit that pass cannot settle
+  goes to `signature`, which reads the file at most once per start), or `{error}` when
   none of up to 64 bytes is unique. `signature` counts overlapping occurrences, as a pattern
   matches, so the AOB resolves to exactly that hit. A hit's `patch` or signature plus the bytes
   you want is a patch set entry (doc 18.8); its `file` is relative to what was searched.
@@ -196,8 +199,8 @@ only reads, takes no workspace lock and runs nothing.
   hitCount, filesWithHits, capped, unreadable, warnings, seconds, hits, saved}` written to
   `<workspace>/.search/<stamp>-<kind>.json`. The workspace is `--workspace` (CLI) or the active
   one (API); without one, the workspace searched or the one holding the target. It is never the
-  folder searched or inside it (unless that is a workspace), never a game the guard knows (doc
-  3.1), never a folder of someone else's files; a new or empty one is claimed. The CLI without
+  folder searched or inside it (unless that is a workspace: doc 3.1); a new or empty one is
+  claimed, one holding other files gets `.search/` beside them. The CLI without
   any says the results were not saved; the API with an active workspace that cannot take them
   still searches and says so in `warnings`.
 - **Progress.** `Searching N file(s), X MB in <target> (<kind>): <query>`, then `Searched files:
