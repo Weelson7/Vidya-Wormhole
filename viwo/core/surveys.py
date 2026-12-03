@@ -23,10 +23,14 @@ def save(root_dir: Path, folder: Path, deep: bool, games: list[dict]) -> dict:
     root_dir.mkdir(parents=True, exist_ok=True)
     base = f"{time.strftime('%Y%m%d-%H%M%S')}-{_slug(folder.name)}"
     report_id, n = base, 1
-    while (root_dir / f"{report_id}.json").exists():
-        n += 1
-        report_id = f"{base}-{n}"
-    path = root_dir / f"{report_id}.json"
+    while True:  # the name is taken by creating it: two reports in one second never share one
+        path = root_dir / f"{report_id}.json"
+        try:
+            path.open("x").close()
+            break
+        except FileExistsError:
+            n += 1
+            report_id = f"{base}-{n}"
     report = {
         "id": report_id,
         "when": time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -50,7 +54,13 @@ def _path(root_dir: Path, report_id: str) -> Path:
 
 
 def load(root_dir: Path, report_id: str) -> dict:
-    return json.loads(_path(root_dir, report_id).read_text(encoding="utf-8"))
+    path = _path(root_dir, report_id)
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:  # said, with the file to look at: never a 500
+        raise ViwoError(
+            "failed", f"survey report {report_id} cannot be read: {exc}", hint=str(path)
+        )
 
 
 def _order(path: Path) -> tuple[str, int, str]:

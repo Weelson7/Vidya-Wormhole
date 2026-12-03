@@ -79,7 +79,7 @@ Commands are grouped by arm; `viwo -h` lists them, `viwo <arm>` lists one arm, a
 
 | Arm | Command | What it does |
 |-----|---------|--------------|
-| static | `survey FOLDER [--deep]` | read-only coverage report for a game or a library (a folder holding only folders, two or more of which hold a program of their own, or none does; one program in one subfolder is one game, as `bin/x64/`) |
+| static | `survey FOLDER [--deep]` | read-only coverage report for a game or a library (a folder holding only folders, two or more of which hold a program of their own, or none does; one program in one subfolder is one game, as `bin/x64/`; a sub-folder with no file is no game). Every file and byte of a game lands in one category: an asset, a container whose tool is bound, a file the engine's exporter or one of ViWo's decoders reads (`decode`), with `--deep` only the bytes the carver finds in a blob (the rest stays unknown), code and tiny files (not counted), unknown (dense or structured), a known format whose tool is missing (named), unreadable (its size kept, the files named). Dot folders are game files. A cancel ends it cancelled and stores nothing; the CLI prints each step's progress; a report is never stored under another's name |
 | static | `detect GAME` | every plugin's detection |
 | static | `extract GAME --workspace W [--plugin ID \| --mixed A,B] [--policy selected\|detected\|all] [--exts .png,.ogg] [--on-existing new\|replace\|cancel] [--option plugin.key=value] [--carve off\|unknown\|all]` | extraction run |
 | static | `replay RECORD --workspace W [--on-existing ...] [--option ...]` | re-run a run record (secrets asked again) |

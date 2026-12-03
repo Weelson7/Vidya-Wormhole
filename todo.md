@@ -275,6 +275,13 @@ an option, or turn it into a warning.
 - [ ] 01: `--verbose` prints the ini path and the bindings, not every value with its source
   (doc 9.1); `--json static` prints text; a command is accepted under the wrong arm
   (`viwo dynamic detect`); `viwo info` prints its notes twice.
+- [ ] 02: an encrypted container with no key anywhere (Unreal, Godot, a locked zip or xapk)
+  counts as covered: the survey checks that a tool is bound, not that a key exists.
+- [ ] 02: `Test-games` (a source port plus a data-only game) is surveyed as one game: the rule
+  of doc 12.4 (one program in one sub-folder is one game) gives the wrong answer there; the
+  library split ignores detection (a Ren'Py root splits into two generic games); a junction as
+  a library member is followed outside the library.
+- [ ] 02: the CLI stores no survey report and cannot list the stored ones (the GUI does both).
 - [ ] 03: a duplicate whose name differs only in case is recorded in provenance as
   `png/tex.png` while the file on disk is `Tex.png`.
 - [ ] 03: not proven: a child tool killed by a cancel mid-archive (needs a fixture that keeps

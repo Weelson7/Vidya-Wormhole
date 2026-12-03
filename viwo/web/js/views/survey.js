@@ -1,6 +1,6 @@
 // SURVEY: read-only coverage check of one game or a whole library — what ViWo can pull, and what stays locked.
 import { api } from "../api.js";
-import { h, fill, btn, panel, badge, viewHead, empty, errorBox, toastErr, pref, logLine, fmtBytes, fmtNum, emit, bus, stat, browseBtn } from "../ui.js";
+import { h, fill, btn, panel, badge, viewHead, empty, errorBox, toast, toastErr, pref, logLine, fmtBytes, fmtNum, emit, bus, stat, browseBtn } from "../ui.js";
 import { setGame, followGame } from "../game.js";
 import { jobProgress } from "../progress.js";
 import { gameCard, categoryKey, dataBytes, coveredBytes, pct, covKind } from "./survey-card.js";
@@ -108,7 +108,7 @@ async function run() {
   } catch (err) {
     await el.prog.finish(err.code === "cancelled" ? "cancel" : "fail", err.message);
     fill(el.cards, errorBox(err, err.code === "cancelled" ? "SURVEY CANCELLED" : "SURVEY FAILED", err.code === "not_found" ? "Check the folder path: pick a game folder or a folder that holds several games." : ""));
-    toastErr(err, "Survey failed: ");
+    if (err.code === "cancelled") toast("Survey cancelled: nothing was stored.", "info"); else toastErr(err, "Survey failed: ");
   } finally {
     S.running = false;
     bar();

@@ -41,10 +41,8 @@ def slots(data: dict) -> str:
         lines.append(f"{slot_id:<24} {main + flag:<20} {spare}")
     deps = data.get("dependencies")
     if deps:
-        lines += [
-            "",
-            f"{'DEPENDENCY':<16} {'STATUS':<8} {'VERSION':<14} {'WHERE':<24} LOCATION / HOW",
-        ]
+        head = f"{'DEPENDENCY':<16} {'STATUS':<8} {'VERSION':<14} {'WHERE':<24} LOCATION / HOW"
+        lines += ["", head]
         for d in deps:
             state = "found" if d["available"] else "missing"
             version = str(d.get("version") or "-")[:14]
@@ -52,8 +50,7 @@ def slots(data: dict) -> str:
                 f"{d['id']:<16} {state:<8} {version:<14} {_where(d):<24} "
                 f"{d['location'] or d['hint']}"
             )
-        lines.append("")
-        lines.append("missing tools: `viwo install --all` (pinned, checksums verified) or SYSTEM")
+        lines += ["", "missing tools: `viwo install --all` (pinned, checksums verified) or SYSTEM"]
     return "\n".join(lines)
 
 
@@ -113,7 +110,9 @@ def unpack(data: dict) -> str:
 
 
 def _mb(size: int) -> str:
-    return f"{size / 1e6:,.1f} MB"
+    if size >= 100_000:  # below 0.1 MB: kilobytes or bytes, never "0.0 MB"
+        return f"{size / 1e6:,.1f} MB"
+    return f"{size / 1e3:,.1f} KB" if size >= 1000 else f"{size} B"
 
 
 def survey(data: dict) -> str:
@@ -122,7 +121,7 @@ def survey(data: dict) -> str:
     lines = []
     for g in data["games"]:
         lines.append(f"\n{g['path']}")
-        cover = f"{_bar(g['coverage'])} {g['coverage']:.0%}"
+        cover = f"{_bar(g['coverage'])} {int(g['coverage'] * 100)}%"  # 99.6 % is not 100 %
         lines.append(f"  engine   {g['engine']} ({g['confidence']:.2f})  coverage {cover}")
         for cat, c in g["categories"].items():
             lines.append(f"  {cat:<18} {c['files']:>7} files  {_mb(c['bytes']):>12}")
@@ -130,7 +129,8 @@ def survey(data: dict) -> str:
             kind = "dense: encrypted/compressed" if u["dense"] else "structured: try --deep"
             lines.append(f"  ? {u['file']}  {_mb(u['bytes'])}  ({kind})")
         lines += [f"  missing: {m}" for m in g["missingTools"]]
-    covered = sum(1 for g in data["games"] if g["coverage"] >= 0.99)
+        lines += [f"  unreadable: {name}" for name in g.get("unreadable", [])[:10]]
+    covered = sum(1 for g in data["games"] if g["coverage"] >= 1.0)
     return "\n".join(lines + [f"\n{covered}/{len(data['games'])} game(s) fully covered"])
 
 

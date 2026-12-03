@@ -6,8 +6,9 @@ export const CATS = {
   asset: ["ASSET", "plain media files, copied as-is"],
   container: ["CONTAINER", "archives ViWo can unpack"],
   engine: ["ENGINE", "decoded by the engine plugin's exporter"],
+  decode: ["DECODED", "a format one of ViWo's decoders reads"],
   carvable: ["CARVABLE", "the carver finds embedded files (deep)"],
-  "container-no-tool": ["NO TOOL", "known archive format, unpacker not installed"],
+  "container-no-tool": ["NO TOOL", "known format, its tool is not installed"],
   unknown: ["UNKNOWN", "structured data in a format nothing recognizes"],
   "unknown-dense": ["DENSE", "encrypted or compressed blob"],
   unreadable: ["UNREADABLE", "could not be read"],
@@ -40,7 +41,8 @@ export const categoryKey = () => h("ul", { class: "sv-legend key" }, Object.entr
 function unknownBlock(list, deep, onDeep) {
   if (!list?.length) return null;
   const why = (u) => (u.dense ? "encrypted or compressed — needs a key, a decoder or runtime capture"
-    : deep ? "structured, but the carver found nothing it recognizes" : "carver may find files: run DEEP");
+    : u.carved ? `the rest of a blob the carver found ${u.carved} file(s) in`
+      : deep ? "structured, but the carver found nothing it recognizes" : "carver may find files: run DEEP");
   return [h("h4", { class: "sub-h" }, `// UNKNOWN BLOBS · LARGEST ${list.length}`),
     h("table", { class: "tbl sv-unk" }, h("tbody", {}, list.map((u) => h("tr", {},
       h("td", { class: "mono" }, u.file), h("td", { class: "mono num" }, fmtBytes(u.bytes)),
@@ -71,6 +73,7 @@ export function gameCard(g, i, { deep, onExtract, onDeep }) {
     total ? [catBar(cats, total), legend(cats)] : null,
     g.evidence?.length ? h("ul", { class: "evidence mono" }, g.evidence.map((e) => h("li", {}, e))) : null,
     unknownBlock(g.unknown, deep, onDeep),
+    g.unreadable?.length ? alert("warn", `${g.unreadable.length} FILE(S) COULD NOT BE READ`, h("ul", { class: "mono" }, g.unreadable.slice(0, 10).map((f) => h("li", {}, f)))) : null,
     missingBlock(g.missingTools));
   card.classList.add("sv-card");
   card.dataset.reveal = "1";

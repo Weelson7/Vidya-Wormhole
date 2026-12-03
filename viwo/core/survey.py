@@ -15,14 +15,14 @@ from viwo.contracts import workspace as ws
 from viwo.contracts.errors import ViwoError
 from viwo.contracts.types import CancelToken
 
-from .carve import count_embedded
+from .carve import embedded
 from .pipeline.carving import CODE, KNOWN, MIN_SIZE
 from .pipeline.identify import identify
 from .pipeline.probe import FolderProbe
 from .pipeline.runner import detect_all
-from .steps import Step
+from .steps import Step, tell
 
-COVERED = ("asset", "container", "engine", "carvable")
+COVERED = ("asset", "container", "engine", "decode", "carvable")
 SAMPLE = 1 << 16
 
 
@@ -35,10 +35,11 @@ class GameSurvey:
     sizes: dict[str, list[int]] = field(default_factory=dict)  # category -> [files, bytes]
     unknown: list[dict] = field(default_factory=list)  # largest unknown blobs
     missing: set[str] = field(default_factory=set)  # tools that would cover more
+    unread: list[str] = field(default_factory=list)  # files that could not be read, by name
 
-    def add(self, category: str, size: int) -> None:
+    def add(self, category: str, size: int, files: int = 1) -> None:
         entry = self.sizes.setdefault(category, [0, 0])
-        entry[0], entry[1] = entry[0] + 1, entry[1] + size
+        entry[0], entry[1] = entry[0] + files, entry[1] + size
 
     def to_dict(self) -> dict:
         data = sum(b for c, (_, b) in self.sizes.items() if c not in ("code", "small"))
@@ -53,6 +54,7 @@ class GameSurvey:
             "coverage": round(covered / data, 3) if data else 1.0,
             "unknown": top,
             "missingTools": sorted(self.missing),
+            "unreadable": sorted(self.unread)[:50],
         }
 
 
@@ -87,12 +89,30 @@ def _claimed(rt, report: GameSurvey, engine: str) -> frozenset[str]:
 def _files(game: Path, cancel, sink) -> list[Path]:
     step, out = Step(sink, "scan", "Scanning files:"), []
     for dirpath, dirnames, filenames in ws.walk(game):
-        dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+        dirnames.sort()
         for name in sorted(filenames):
             out.append(Path(dirpath) / name)
             step.tick(cancel)
     step.done()
     return out
+
+
+def _decoder(rt, ext: str) -> str | None:
+    """The `decode.*` slot that takes files of this suffix, bound or not (None: no decoder)."""
+    for slot_id, slot in rt.slots.items():
+        if slot.family == "decode" and ext and ext in slot.suffixes and slot_id in rt.bindings:
+            return slot_id
+    return None
+
+
+def _unread(report: GameSurvey, path: Path) -> None:
+    """A file that could not be read: named, with the size the folder gives for it."""
+    try:
+        size = path.lstat().st_size
+    except OSError:
+        size = 0
+    report.add("unreadable", size)
+    report.unread.append(_rel(report, path))
 
 
 def _sort(rt, report: GameSurvey, path: Path, claimed: frozenset[str]) -> tuple[str, int] | None:
@@ -103,6 +123,10 @@ def _sort(rt, report: GameSurvey, path: Path, claimed: frozenset[str]) -> tuple[
         return match.slot_id, size
     if ext in KNOWN:
         report.add("asset", size)
+    elif (slot := _decoder(rt, ext)) is not None:  # a decoder of ViWo's reads this format
+        bound = rt.bindings[slot].bound
+        report.add("decode" if bound else "container-no-tool", size)
+        report.missing.update(() if bound else {f"{slot} (see `viwo slots`)"})
     elif ext in claimed or path.name.lower() in claimed:
         report.add("engine", size)
     elif ext in CODE:
@@ -123,7 +147,7 @@ def _identify(rt, report: GameSurvey, files: list[Path], claimed, cancel, sink) 
         try:
             found = _sort(rt, report, path, claimed)
         except OSError:
-            report.add("unreadable", 0)
+            _unread(report, path)
             continue
         if found is not None:
             (containers if found[0] else blobs).append((path, *found))
@@ -162,17 +186,20 @@ def _examine(report: GameSurvey, blobs: list, deep: bool, cancel, sink) -> None:
         elif cancel.cancelled:
             raise ViwoError("cancelled", "survey cancelled")
         try:
-            if deep and count_embedded(path, cancel):
-                report.add("carvable", size)
-                continue
+            found = embedded(path, cancel) if deep else (0, 0)
+            if cancel.cancelled:  # the carver stops where it is: its count is not an answer
+                raise ViwoError("cancelled", "survey cancelled")
             kind = "unknown-dense" if dense(path, size) else "unknown"
         except OSError:
-            report.add("unreadable", 0)
+            _unread(report, path)
             continue
-        report.unknown.append(
-            {"file": _rel(report, path), "bytes": size, "dense": kind.endswith("dense")}
-        )
-        report.add(kind, size)
+        carved = min(found[1], size)  # only what the carver finds is covered, not the blob
+        if found[0]:
+            report.add("carvable", carved)
+        if carved < size:
+            entry = {"file": _rel(report, path), "bytes": size - carved}
+            report.unknown.append({**entry, "dense": kind.endswith("dense"), "carved": found[0]})
+            report.add(kind, size - carved, files=0 if found[0] else 1)
     if step is not None and blobs:
         step.done()
 
@@ -188,7 +215,17 @@ def survey_game(
     _probe(rt, report, containers, cancel, sink)
     _examine(report, blobs, deep, cancel, sink)
     decoders = sum(1 for sid, b in rt.bindings.items() if sid.startswith("decode.") and b.bound)
-    Step(sink, "decode", "Decoders available:").tell(f"Decoders available: {decoders}")
+    step = Step(sink, "decode", "Decoders available:")
+    step.tell(f"Decoders available: {decoders}")
+    if report.unread:  # never silent: named, and counted with their size
+        shown = ", ".join(sorted(report.unread)[:5])
+        more = f" and {len(report.unread) - 5} more" if len(report.unread) > 5 else ""
+        tell(
+            sink,
+            f"{len(report.unread):,} file(s) could not be read: {shown}{more}",
+            "decode",
+            "warn",
+        )
     return report
 
 
@@ -216,7 +253,9 @@ def games_in(root: Path, rt) -> list[Path]:
         return []  # nothing on disk: neither a game nor a library
     if not subs or not all(p.is_dir() for p in entries):
         return [root]
-    return [root] if sum(_has_program(p) for p in subs) == 1 else subs
+    if sum(_has_program(p) for p in subs) == 1:
+        return [root]
+    return [p for p in subs if any(names for _, _, names in ws.walk(p))]  # an empty one is none
 
 
 def survey(rt, root: Path, deep=False, progress=None, cancel=None, sink=None) -> list[dict]:

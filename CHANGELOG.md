@@ -4,6 +4,29 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.46.4 (2026-12-03)
+The third feature proof: the survey (`sqc/proof/features/02-survey.md`). Its numbers matched
+the disk on every folder tried and it never wrote into a game; what gave a wrong picture is
+fixed.
+- **A cancelled deep survey was shown and stored as complete**, with the cut-short answer of
+  the carver as its result. A cancel now ends the survey cancelled, nothing is stored, and the
+  GUI says "cancelled", not "failed".
+- **Files a decoder of ViWo's reads were reported as unknown** (an XNB sound shown as "dense:
+  needs a key", 0 %, while `viwo extract` decodes it): they are covered (`decode`), or named
+  with their missing tool.
+- **One file carved out of a blob made the whole blob covered** (a 1 GiB file with one small
+  PNG read as 100 %): only the bytes the carver finds are covered, the rest stays unknown.
+- An unreadable file keeps its size and is named, in the CLI, the report and the card; dot
+  folders (`.git`, `.cache`) are game files; an empty sub-folder is no game; a file given for
+  a folder is said as that; the CLI prints each step's progress (System32: 139 s without a
+  line).
+- Two surveys of one folder in the same second no longer store under one name; a damaged
+  stored report is a named failure, not HTTP 500; `deep: "false"` sent as text is off; 99.6 %
+  is no longer printed as 100 % "fully covered"; sizes under 0.1 MB read in KB or bytes.
+- Left (`todo.md`): an encrypted container with no key anywhere still counts as covered; a
+  library whose one program sits beside data-only games is surveyed as one game (the rule of
+  doc 12.4); the library split ignores detection.
+
 ## 1.46.3 (2026-12-03)
 The first two feature proofs (an agent proving one feature in depth, by the CLI and in the
 GUI: `sqc/proof/features/`): engine detection with the global flags, and the extraction

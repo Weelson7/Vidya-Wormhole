@@ -143,11 +143,15 @@ def _sanitize(rt, args) -> Envelope:
 def _survey(rt, args) -> Envelope:
     from viwo.core.survey import survey
 
+    if args.folder.is_file():
+        hint = f"a game folder or a folder of games, e.g. {args.folder.parent}"
+        raise ViwoError("invalid_request", f"{args.folder} is a file: survey takes a folder", hint)
     if not args.folder.is_dir():
         raise ViwoError("not_found", f"folder not found: {args.folder}")
     quiet = getattr(args, "quiet", False)
     note = None if quiet else (lambda g, i, n: print(f"[SURVEY] {i}/{n} {g}", file=sys.stderr))
-    return Envelope.success({"games": survey(rt, args.folder, args.deep, note)})
+    games = survey(rt, args.folder, args.deep, note, None, event_printer(args))
+    return Envelope.success({"games": games})
 
 
 def _diff(rt, args) -> Envelope:

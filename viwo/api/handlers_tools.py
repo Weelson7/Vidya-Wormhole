@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from viwo.contracts.errors import ViwoError
+from viwo.contracts.plugin import option_bool
 from viwo.core import sanitizer, surveys
 from viwo.core.pipeline.guard import guarded
 from viwo.core.preflight import install, preflight
@@ -24,7 +25,7 @@ def survey_library(app: App, d: dict) -> dict:
     if isinstance(folder := existing(d, "folder", "Folder"), dict):
         return folder
 
-    reports, deep = _reports_dir(app), bool(d.get("deep"))
+    reports, deep = _reports_dir(app), option_bool(d, "deep")  # "false" as text is off too
 
     def run(jid, sink, cancel) -> dict:
         def note(game: Path, index: int, total: int) -> None:

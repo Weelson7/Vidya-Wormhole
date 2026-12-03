@@ -1,4 +1,4 @@
-## ViWo (Vidya Wormhole) 1.46.3
+## ViWo (Vidya Wormhole) 1.46.4
 
 A community-owned, local-first orchestrator for game reverse engineering over three arms:
 static (survey, extraction, curation, code analysis), dynamic (GPU capture, runtime agents,

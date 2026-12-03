@@ -106,15 +106,21 @@ def _write_stream(stream: Stream, stem: str, dest: Path, cancel) -> int:
     return max(1, len(inner))
 
 
-def count_embedded(path: Path, cancel) -> int:
-    """How many embedded files and compressed streams a file holds (nothing is written)."""
+def embedded(path: Path, cancel) -> tuple[int, int]:
+    """(how many embedded files and compressed streams a file holds, the bytes of the embedded
+    files); nothing is written. A cancel stops the read where it is: ask the token after."""
     size = path.stat().st_size
     if size < MIN_SIZE:
-        return 0
+        return 0, 0
     with open(path, "rb") as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as m:
         hits = scan_buffer(m, size, cancel)
         streams = find_streams(m, size, [(h.offset, h.size) for h in hits], cancel)
-        return len(hits) + sum(1 for _ in streams)
+        packed = sum(1 for _ in streams)
+        return len(hits) + packed, sum(h.size for h in hits) if hits or not packed else size
+
+
+def count_embedded(path: Path, cancel) -> int:
+    return embedded(path, cancel)[0]
 
 
 def carve_file(path: Path, dest: Path, cancel) -> int:
