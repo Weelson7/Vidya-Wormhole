@@ -94,6 +94,18 @@ def _audio_ext(head: bytes) -> str:
     return "ogg" if head[:4] == b"OggS" else "bin"
 
 
+QOI = (b"fioq", b"2zoq")  # GameMaker 2022+ texture pages: its own QOI form, plain or bzip2
+
+
+def _other_pages(txtr: bytes, tex: int) -> list[str]:
+    """Never silent: texture pages that are not PNG are named, not decoded."""
+    qoi = sum(txtr.count(magic) for magic in QOI)
+    if not qoi:
+        return []
+    where = "inside chunks/TXTR.bin, kept raw" if not tex else "not written out (PNG pages are)"
+    return [f"{qoi} texture page(s) in GameMaker's QOI form, not decoded: {where}"]
+
+
 def surface(blob: bytes) -> tuple[dict[str, tuple[int, int]], list[str] | None, list[str]]:
     """(member path -> (offset, length) of each writable member, decoded strings or None, notes).
     Writable members never overlap: TXTR/AUDO/STRG show as assets/JSON, the rest as raw chunks."""
@@ -106,6 +118,9 @@ def surface(blob: bytes) -> tuple[dict[str, tuple[int, int]], list[str] | None, 
             for at, length in pngs(blob[off : off + size], off):
                 ranges[f"textures/{tex:04d}.png"] = (at, length)
                 tex += 1
+            notes += _other_pages(blob[off : off + size], tex)
+            if not tex:  # no PNG page: the chunk itself, so no byte of it goes missing
+                ranges["chunks/TXTR.bin"] = (off, size)
         elif name == "AUDO":
             for start, length in _sized(blob, pointer_list(blob, off, size)):
                 ext = _audio_ext(blob[start : start + 12])

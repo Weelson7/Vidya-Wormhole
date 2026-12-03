@@ -132,10 +132,14 @@ class StageTests(unittest.TestCase):
             backends=backends,
             slots={},
             plugins={
-                "p": SimpleNamespace(export_slot=lambda: slot, manifest=SimpleNamespace(name="P"))
+                "p": SimpleNamespace(
+                    export_slot=lambda: slot,
+                    export_slot_for=lambda options: slot,
+                    manifest=SimpleNamespace(name="P"),
+                )
             },
         )
-        ctx = SimpleNamespace(staging=root / "staging" / "p", cancel=cancel)
+        ctx = SimpleNamespace(staging=root / "staging" / "p", cancel=cancel, options={})
         return SimpleNamespace(
             rt=rt,
             detections={"p": None},

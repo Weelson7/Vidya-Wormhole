@@ -285,11 +285,21 @@ an option, or turn it into a warning.
 - [ ] 13: PNG bytes put into a `.txt` member pass the same-format check and then fail with
   no reason; a 32x32 PNG for a 64x64 Doom flat is written and reported verified (the packer
   does not check the size its format needs).
-- [ ] 13: counts: the GUI's GAME FILES COPIED counter is wrong; some report lines are
+- [ ] 13: counts: some report lines are
   duplicated; new files outside `_added/` are ignored without a word; "NO EDITS YET" shows
   beside a list of skipped edits.
 - [ ] 13: not proven: Unity `pack.unity` (needs a real Unity asset file), Ren'Py `.rpyc` to
   `.rpy` (needs a real compiled `.rpyc`).
+- [ ] 04: a Godot PCK embedded in an executable has no packer (GDRE's `--pck-patch` takes an
+  executable with `--embed`); Doom edits could go out as a PWAD (the engine's mod form, loaded
+  with `-file`) and a Doom picture taller than 254 pixels is not written yet.
+- [ ] 04: GameMaker texture pages in its QOI form are kept and named, not decoded (beside PNG
+  pages they are not written out); a repainted GameMaker PNG almost never keeps its byte
+  length, so its edit is refused at pack time and the plan does not warn before.
+- [ ] 04: extracting a patched copy collects its `.viwo-patched/report.json` as a game file.
+- [ ] 04: not proven: a real game of Godot, Defold, AGS, Bethesda, GameMaker, Genie, KiriKiri or
+  LÖVE; a real NIF (skinned, SSE/FO4 shapes); AGS CLIB versions 6 to 20; LÖVE and KiriKiri
+  loading the rebuilt files; Defold's XTEA against the engine.
 - [ ] 03: a duplicate whose name differs only in case is recorded in provenance as
   `png/tex.png` while the file on disk is `Tex.png`.
 - [ ] 03: not proven: a child tool killed by a cancel mid-archive (needs a fixture that keeps

@@ -121,9 +121,8 @@ class ExtractionContext:
     games: tuple = ()  # the run's game plugins of this engine (doc 2.10): what they supply
     # the run's worker pool (doc 3.1): each(fn, items, cancel) -> results in the items' order
     each: Callable = lambda fn, items, cancel=None: map(fn, items)  # no pool: one at a time
-    memory: Any = (
-        None  # the run's memory budget (doc 9.2): .share bytes, .hold(bytes) around a tool
-    )
+    # the run's memory budget (doc 9.2): .share bytes, .hold(bytes) around a tool
+    memory: Any = None
     # keys(slot) -> candidate keys of a `keys.*` slot, main then spare (doc 14.2 #4), in memory
     # only; set by core, None in a context core did not build (a plugin then uses its own finder)
     keys: Callable[[str], list[bytes]] | None = None
@@ -192,13 +191,16 @@ class EnginePlugin(ABC):
         return ""
 
     def loose_root(self, container: str) -> str | None:
-        """Round trip `mod` (doc 18.3): the game-relative folder whose loose files the engine
-        loads over this container's members, or None when it loads none."""
+        """Doc 18.3 `mod`: the game-relative folder of loose files loaded over it, or None."""
         return None
 
     def export_slot(self) -> str:
         """Slot id run in the EXPORT stage, "" for none."""
         return ""
+
+    def export_slot_for(self, options: Mapping[str, Any]) -> str:
+        """The EXPORT slot of one run, its options known (an option may turn the export on)."""
+        return self.export_slot()
 
     def inventory(self, ctx: ExtractionContext) -> Sequence[str]:
         """Doc 2.2: what the plugin expects to produce (relative paths or names); empty = no

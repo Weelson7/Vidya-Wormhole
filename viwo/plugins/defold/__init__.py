@@ -74,6 +74,15 @@ def _keys(ctx) -> list[bytes]:
     return ([user.encode("utf-8")] if user else []) + [DEFAULT_KEY]
 
 
+def _fell_back(ctx, key: bytes | None) -> tuple[str, ...]:
+    """Never silent: the user's key did not verify and the engine's default one did."""
+    user = _keys(ctx)[:-1]
+    return (UNVERIFIED,) if user and key is not None and key != user[0] else ()
+
+
+UNVERIFIED = "decryption_key does not verify: the engine's default key does and was used"
+
+
 def _checks(index) -> list:
     return [e for e in index.entries if e.flags & ENCRYPTED and e.flags & COMPRESSED]
 
@@ -152,7 +161,7 @@ class ArciBuiltin(Unarchiver):
                     self._one(fh, entry, urls, (names, counts, lz4, key))
         except (OSError, ValueError, RuntimeError) as exc:
             return Outcome(OutcomeKind.FAILED, error=f"bad Defold archive: {exc}"[:300])
-        notes = (note,) if note else ()
+        notes = ((note,) if note else ()) + _fell_back(ctx, key)
         if counts["locked"]:
             first, n = ", ".join(counts["locked"][:3]), len(counts["locked"])
             notes += (
@@ -208,6 +217,7 @@ class ArciWriter(Packer):
                 temp.unlink(missing_ok=True)
             return Outcome(OutcomeKind.FAILED, error=f"{container.name}: {exc}"[:300])
         notes = (f"one content, several resources, all take the edit: {shared}",) if shared else ()
+        notes += _fell_back(ctx, key)
         if _lz4() is None:
             notes += ("without the 'lz4' package edited resources are stored uncompressed",)
         return Outcome(OutcomeKind.OK, len(members), notes=notes)

@@ -1,5 +1,7 @@
 """Godot PCK identification (standalone and embedded) and unpack backends."""
 
+import re
+import shutil
 import struct
 import tempfile
 from pathlib import Path
@@ -55,6 +57,25 @@ def identify_pck(path: Path, head: bytes, tail: bytes) -> Match | None:
 
 
 TOOL_NOISE = {"gdre_export.log"}
+KEY = re.compile(r"[0-9A-Fa-f]{64}")
+BAD_KEY = "godot.encryption_key is not a key: a Godot key is 64 hex characters"
+LOCKED = "the PCK is encrypted: give its key as godot.encryption_key (64 hex characters)"
+
+
+def tail(text: str, lines: int = 3) -> str:
+    """A tool's last lines, whole: a line cut in the middle says nothing."""
+    kept = [line.strip() for line in text.splitlines() if line.strip()]
+    return " | ".join(kept[-lines:])
+
+
+def _failed(text: str, key: str, code: int) -> Outcome:
+    """A tool's failure with its cause first: a locked PCK, a key that does not open it."""
+    said = tail(text) or f"exit {code}"
+    low = text.lower()
+    if "encrypt" in low or "correct key" in low:
+        why = "the key given does not open this PCK (godot.encryption_key)" if key else LOCKED
+        return Outcome(OutcomeKind.NEEDS_KEY, error=f"{why}; the tool said: {said}")
+    return Outcome(OutcomeKind.FAILED, error=said)
 
 
 def _files(dest: Path) -> int:
@@ -78,6 +99,8 @@ class _PckCli(Unarchiver):
         if (tool := ctx.os.tools.locate(self.spec)) is None:
             return Outcome(OutcomeKind.UNAVAILABLE, error=self.spec.hint)
         key = str(ctx.options.get("encryption_key", "") or "")
+        if key and not KEY.fullmatch(key):
+            return Outcome(OutcomeKind.NEEDS_KEY, error=BAD_KEY)
         result = ctx.os.process.run(
             [*tool.argv_prefix, *self.argv(archive, dest, key)],
             timeout=3600,
@@ -86,8 +109,7 @@ class _PckCli(Unarchiver):
         )
         text = masked((result.stderr or result.stdout).strip(), key)
         if not result.ok:
-            kind = OutcomeKind.NEEDS_KEY if "encrypt" in text.lower() else OutcomeKind.FAILED
-            return Outcome(kind, error=text[-300:] or f"exit {result.returncode}")
+            return _failed(text, key, result.returncode)
         files = _files(dest)
         if not files:
             return Outcome(OutcomeKind.FAILED, error="the tool reported success but wrote no file")
@@ -123,7 +145,7 @@ class GdreRecover(Exporter):
             argv, timeout=3600, cancel=ctx.cancel, on_line=ctx.tool_output("export", mask=key)
         )
         files = _files(ctx.staging)
-        why = masked((result.stderr or result.stdout), key)[-300:]
+        why = tail(masked((result.stderr or result.stdout), key))
         if not result.ok and not files:
             return Outcome(OutcomeKind.FAILED, error=why)
         partial = () if result.ok else (f"GDRE stopped with an error after {files} file(s): {why}",)
@@ -157,8 +179,42 @@ class GodotPckTool(_PckCli):
         return ["--pack", str(archive), "--action", "extract", "--output", str(dest)]
 
 
+class GdrePckPatch(Packer):
+    """Round trip (main): GDRE Tools rewrites the copied PCK with the edited files, names in any
+    script, and an encrypted PCK decrypted and encrypted again with its key."""
+
+    backend_id, owner, license, isolation = "gdre-pck-patch", "godot", "MIT", "subprocess"
+
+    requires = (GDRE,)
+
+    def pack(self, container, members, ctx) -> Outcome:
+        if (tool := ctx.os.tools.locate(GDRE)) is None:
+            return Outcome(OutcomeKind.UNAVAILABLE, error=GDRE.hint)
+        key = str(ctx.options.get("encryption_key", "") or "")
+        if key and not KEY.fullmatch(key):
+            return Outcome(OutcomeKind.FAILED, error=BAD_KEY)
+        ctx.scratch.mkdir(parents=True, exist_ok=True)
+        root = Path(tempfile.mkdtemp(prefix="pck-", dir=ctx.scratch))  # one per pack call
+        out = root / f"patched{container.suffix}"
+        argv = [*tool.argv_prefix, "--headless", f"--pck-patch={container}", f"--output={out}"]
+        safe = sorted((m, s) for m, s in members.items() if ws.safe_member(m) is not None)
+        for n, (member, source) in enumerate(safe):
+            staged = root / f"m{n}"  # a plain name: the member's own goes after the `=`
+            shutil.copyfile(source, staged)
+            argv.append(f"--patch-file={staged}=res://{ws.safe_member(member).as_posix()}")
+        argv += [f"--key={key}"] if key else []
+        result = ctx.os.process.run(
+            argv, timeout=3600, cancel=ctx.cancel, on_line=ctx.tool_output("pack", mask=key)
+        )
+        if not result.ok or not out.is_file():
+            return _failed(masked(result.stderr or result.stdout, key), key, result.returncode)
+        shutil.move(str(out), str(container))
+        return Outcome(OutcomeKind.OK, len(safe))
+
+
 class GodotPckPacker(Packer):
-    """Round trip: GodotPckTool adds (replaces) the edited files inside the copied PCK."""
+    """Round trip (spare): GodotPckTool adds (replaces) the edited files inside the copied PCK;
+    it writes no encrypted PCK and takes ASCII names only, and says so before it runs."""
 
     backend_id, owner, license, isolation = "godotpcktool-pack", "godot", "MIT", "subprocess"
 
@@ -167,6 +223,12 @@ class GodotPckPacker(Packer):
     def pack(self, container, members, ctx) -> Outcome:
         if (tool := ctx.os.tools.locate(PCKTOOL)) is None:
             return Outcome(OutcomeKind.UNAVAILABLE, error=PCKTOOL.hint)
+        if ctx.options.get("encryption_key"):
+            return Outcome(OutcomeKind.FAILED, error="GodotPckTool writes no encrypted PCK")
+        if wide := [m for m in members if not m.isascii()]:
+            return Outcome(
+                OutcomeKind.FAILED, error=f"GodotPckTool takes ASCII names only: {wide[0]}"
+            )
         ctx.scratch.mkdir(parents=True, exist_ok=True)
         root = Path(tempfile.mkdtemp(prefix="pck-", dir=ctx.scratch))  # one per pack call
         staged = stage_members(members, root)
@@ -176,5 +238,5 @@ class GodotPckPacker(Packer):
             argv, timeout=3600, cancel=ctx.cancel, on_line=ctx.tool_output("pack")
         )
         if not result.ok:
-            return Outcome(OutcomeKind.FAILED, error=(result.stderr or result.stdout)[-300:])
+            return Outcome(OutcomeKind.FAILED, error=tail(result.stderr or result.stdout))
         return Outcome(OutcomeKind.OK, len(staged))

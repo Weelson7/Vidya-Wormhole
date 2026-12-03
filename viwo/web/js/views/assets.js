@@ -149,7 +149,8 @@ async function write() {
     render();
     await el.prog.finish(res.verified ? "ok" : "fail", res.verified ? "WRITTEN · VERIFIED" : "WRITTEN · NOT VERIFIED");
     fill(el.result, panel(`${code("assets")}.F`, "VERIFY", badge(res.verified ? "VERIFIED ✓" : "NOT VERIFIED ✕", res.verified ? "ok" : "err"), resultBody(res)));
-    toast(res.verified ? "Assets written back and verified." : "Written, but some members did not verify.", res.verified ? "ok" : "warn", res.target);
+    const wrote = (res.results || []).some((r) => !(r.failed || []).length);
+    toast(res.verified ? "Assets written back and verified." : wrote ? "Written, but some members did not verify." : "Nothing was written back: VERIFY says why.", res.verified ? "ok" : "warn", res.target);
   } catch (err) {
     await el.prog.finish(err.code === "cancelled" ? "cancel" : "fail", SHORT[err.code] || "WRITE FAILED");
     fill(el.result, panel(`${code("assets")}.F`, "VERIFY", badge("FAILED", "err"), failure(err)));

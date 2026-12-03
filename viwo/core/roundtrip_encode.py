@@ -158,11 +158,12 @@ def _refusal(encoder, source: Path) -> str:
         return f"{source.name} could not be read: {exc}"[:300]
 
 
-def encode_all(rt, items: list, work: Path, ctx, options: dict | None = None) -> list[dict]:
+def encode_all(rt, items: list, work: Path, ctx, options=None, said=None) -> list[dict]:
     """Encode every planned decoded edit into `work`; each item then carries the encoded file
     (what VERIFY compares the packed member with). A failure leaves the item and is returned
-    as a result of its own. Each encoder sees its plugin's options (`options` over the ini's)."""
-    failed = []
+    as a result of its own. Each encoder sees its plugin's options (`options` over the ini's).
+    What an encoded member does not keep goes into `said` (the report's warnings, doc 18.3)."""
+    failed, said = [], said if said is not None else []
     for n, item in enumerate(items):
         for i, (member, way) in enumerate(sorted(item.ways.items())):
             out = work / "encoded" / f"{n}-{i}" / Path(member).name
@@ -170,7 +171,8 @@ def encode_all(rt, items: list, work: Path, ctx, options: dict | None = None) ->
             ctx.log(f"Encoding {way.derived} -> {member} ({way.slot})", stage="repack")
             backend = rt.backends[way.backend]
             view = owned(ctx, rt, backend.owner, options)
-            error = _encode_one(backend, item.members[member], way, out, view)
+            error, notes = _encode_one(backend, item.members[member], way, out, view)
+            said += [f"{way.derived}: {note}" for note in notes]
             if not error:
                 item.members[member] = out
                 continue
@@ -181,13 +183,14 @@ def encode_all(rt, items: list, work: Path, ctx, options: dict | None = None) ->
     return failed
 
 
-def _encode_one(backend, edited: Path, way: Way, out: Path, ctx) -> str:
+def _encode_one(backend, edited: Path, way: Way, out: Path, ctx) -> tuple[str, tuple]:
+    """(the error, "" when encoded; the notes of what the encoded member does not keep)."""
     try:
         outcome = backend.encode(edited, way.source, out, ctx)
     except Exception as exc:  # noqa: BLE001 (an encoder's crash is this file's failure)
-        return f"{type(exc).__name__}: {exc}"[:300]
+        return f"{type(exc).__name__}: {exc}"[:300], ()
     if outcome.ok and out.is_file():
         for note in outcome.notes:  # what the encoded member does not keep (never silent)
             ctx.log(f"{way.derived}: {note}", "warn", "repack")
-        return ""
-    return outcome.error or f"{way.backend} wrote nothing"
+        return "", tuple(outcome.notes)
+    return outcome.error or f"{way.backend} wrote nothing", ()

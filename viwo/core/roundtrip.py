@@ -96,6 +96,7 @@ def _copy_tree(game: Path, target: Path, say, cancel=None) -> list[str]:
     shutil.copytree(
         game, target, symlinks=False, dirs_exist_ok=True, copy_function=copy, ignore=links
     )
+    ticker.end()  # the final count, what the GUI's GAME FILES COPIED reads
     return skipped
 
 
@@ -313,7 +314,8 @@ def _build(rt, game: Path, target: Path, items: list[PlanItem], report: dict, co
         ctx = core_context(rt, "repack", target, work, sink, cancel)
         ctx.staging = work / "out"
         (work / "scratch").mkdir(parents=True, exist_ok=True)
-        report["results"] = encode_all(rt, items, work, ctx, options)  # failures: own results
+        said = report["warnings"]  # what an encoded member does not keep, with its file
+        report["results"] = encode_all(rt, items, work, ctx, options, said)  # failures: own
         for item in (i for i in items if i.members):
             if ctx.cancel.cancelled:
                 raise ViwoError("cancelled", "repack cancelled; the patched copy is incomplete")

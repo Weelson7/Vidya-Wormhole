@@ -146,7 +146,8 @@ async function build() {
     } else {
       await el.prog.finish(res.verified ? "ok" : "fail", res.verified ? "PATCHED COPY READY · VERIFIED" : "COPY BUILT · NOT VERIFIED");
       fill(el.result, panel(`${code("repack")}.D`, "RESULT", badge(res.verified ? "VERIFIED ✓" : "NOT VERIFIED ✕", res.verified ? "ok" : "err"), resultBody(res)));
-      toast(res.verified ? "Patched copy ready and verified." : "Patched copy built, but some edits did not verify.", res.verified ? "ok" : "warn", res.target);
+      const wrote = (res.results || []).some((r) => !(r.failed || []).length);
+      toast(res.verified ? "Patched copy ready and verified." : wrote ? "Patched copy built, but some edits did not verify." : "Patched copy made, but no edit went back: VERIFY says why.", res.verified ? "ok" : "warn", res.target);
     }
   } catch (err) {
     await el.prog.finish(err.code === "cancelled" ? "cancel" : "fail", err.code === "cancelled" ? "BUILD CANCELLED" : SHORT[err.code] || "BUILD FAILED");

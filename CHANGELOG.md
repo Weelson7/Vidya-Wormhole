@@ -4,6 +4,33 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.46.6 (2026-12-03)
+The fifth feature proof: the engine plugins, first half (Doom, Godot, Defold, AGS, Bethesda,
+GameMaker, Genie, KiriKiri, LÖVE, Kaitai; `sqc/proof/features/04-engines-a.md`, run on
+1.46.3). Every engine detected, extracted and decoded right on the data at hand; Freedoom's
+patched copy ran in Chocolate Doom. What it found is fixed (the packer's reason and the exit
+code of a build that is not verified were fixed in 1.46.5):
+- **Godot: a repack failed for any edited member whose name is not ASCII, and an encrypted PCK
+  could not go back even with its key.** `pack.pck` is now GDRE Tools' `--pck-patch`
+  (`gdre-pck-patch`, already pinned): names in any script, an encrypted PCK opened and
+  encrypted again with `godot.encryption_key`. GodotPckTool stays the spare and says what it
+  cannot take before it runs.
+- **Godot: a locked PCK, a wrong key and no key read the same, a cut tool log**: each is said
+  as that, with the tool's last lines whole; a key that is not 64 hex characters is refused
+  before a tool runs. **`recover` given for one run (`--option`, the GUI's ENGINE OPTIONS)
+  was ignored**: it turns the export on (`export_slot_for`, doc 2.1).
+- **GameMaker: a texture page in GameMaker's QOI form vanished unsaid**: it is named, and with
+  no PNG page the TXTR chunk is kept whole.
+- **Doom: a lump named `CON` or `AUX` was written as is and its edit dropped as "moved"**: it is
+  altered on disk and goes back under its own name (doc 2.5). An edited raw lump copy
+  (`raw_lumps`) goes back; a picture the WAD cannot take names the member.
+- **Defold: a user key that does not verify fell back to the engine's key unsaid**: said.
+- An encoder's notes (Genie: pixels outside the frames) reach the repack's warnings and
+  `report.json`; the GUI's GAME FILES COPIED shows the final count; a build where nothing went
+  back no longer toasts "Written".
+- Doc 18.3 said Doom loads nothing over its IWAD: it loads a PWAD when started with `-file`,
+  which ViWo does not write yet (`todo.md`).
+
 ## 1.46.5 (2026-12-03)
 The fourth feature proof: the round trip, `viwo repack` (`sqc/proof/features/13-repack.md`,
 run on 1.46.2). On Freedoom and 37 fixture games every untouched member came back byte for

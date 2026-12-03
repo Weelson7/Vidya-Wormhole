@@ -343,7 +343,7 @@ plugin is selected).
 game's executables, candidates the unreal plugin verifies on an encrypted pak index).
 
 **Pack (doc 18):** `pack.zip` (`zip-packer`), `pack.rpa` (`rpa-writer`), `pack.pck`
-(`godotpcktool-pack`), `pack.upak` (`repak-patch`, `_P.pak`), `pack.archive` (`wolvenkit-pack`, override archive in `archive/pc/mod`), `pack.unity` (`unitypy-pack`),
+(`gdre-pck-patch`, spare `godotpcktool-pack`), `pack.upak` (`repak-patch`, `_P.pak`), `pack.archive` (`wolvenkit-pack`, override archive in `archive/pc/mod`), `pack.unity` (`unitypy-pack`),
 `pack.rpgmaker` (`rpgmv-pack`), `pack.wolf` (`wolf-writer`, wolfrpg, in process: a DXArchive
 version 6 rebuilt with the edits, stored raw), `pack.tpac` (`tpac-writer`, taleworlds, in process: a TPAC
 rewritten member by member, doc 18.4), `pack.gamemaker` (`gm-writer`, gamemaker, in process: an

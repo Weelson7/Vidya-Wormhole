@@ -16,6 +16,7 @@ from unittest import mock
 
 from tests.test_doom import PALETTE, make_picture, make_wad, png_pixels
 from viwo.contracts import CancelToken
+from viwo.contracts import workspace as ws
 from viwo.core.pipeline import collect
 from viwo.plugins.doom import lumps, pack, wad
 
@@ -137,7 +138,8 @@ class WadTests(unittest.TestCase):
         self.assertEqual((self.root / "out" / "text" / "NOTE__1.txt").read_bytes(), b"other\n")
 
     def test_a_folder_is_made_once_and_a_name_looked_up_only_when_used(self) -> None:
-        write, target = wad._writer(), self.root / "w" / "sub" / "a.txt"
+        dest = self.root / "w"
+        write, target = wad._writer(dest, ws.Names(dest)), dest / "sub" / "a.txt"
         with mock.patch.object(Path, "exists", side_effect=AssertionError("asked the disk")):
             write(target, b"1")
             with mock.patch.object(Path, "mkdir", side_effect=AssertionError("made again")):

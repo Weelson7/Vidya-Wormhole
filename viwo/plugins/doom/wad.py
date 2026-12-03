@@ -140,7 +140,8 @@ class WadBuiltin(Unarchiver):
         except (OSError, ValueError) as exc:
             return Outcome(OutcomeKind.FAILED, error=str(exc))
         pal, raw, written = palette(archive, ctx.game_root), bool(ctx.options.get("raw_lumps")), 0
-        items, write = layout(entries), _writer()
+        items, names = layout(entries), ws.Names(dest)
+        write = _writer(dest, names)
         with open(archive, "rb") as fh:  # read here in order; converted on the run's pool
             lumps_in = ((item, _read(fh, item[0])) for item in items)
             each = getattr(ctx, "each", None) or (lambda fn, items, cancel=None: map(fn, items))
@@ -152,7 +153,7 @@ class WadBuiltin(Unarchiver):
                 if raw and suffix != ".lmp":
                     written += write(dest / "lumps" / f"{name}.lmp", data)
         notes = () if pal else ("no PLAYPAL palette found: pictures kept as raw lumps",)
-        return Outcome(OutcomeKind.OK, written, notes=notes)
+        return Outcome(OutcomeKind.OK, written, notes=notes + names.save())
 
 
 def _shaped(item: tuple, data: bytes, pal: bytes) -> tuple:
@@ -166,15 +167,18 @@ def _read(fh, lump: Lump) -> bytes:
     return fh.read(lump.size)
 
 
-def _writer():
+def _writer(dest: Path, names: ws.Names):
     """write(target, data) for one extraction: a folder is made at its first file and a name
     is looked for on disk only when this extraction already used it (in any case: Windows
     tells none apart). A WAD is thousands of small lumps; asking the file system twice per
-    lump was a tenth of the run."""
+    lump was a tenth of the run. A name Windows refuses (`CON`, `AUX`: doc 2.5) goes through
+    `names`, altered and recorded, so its edit goes back under the lump's own name."""
     made: set[Path] = set()
     used: set[str] = set()
 
     def write(target: Path, data: bytes) -> int:
+        if ws.RESERVED.match(target.name):
+            target = names.place(target.relative_to(dest).as_posix()) or target
         if target.parent not in made:
             target.parent.mkdir(parents=True, exist_ok=True)
             made.add(target.parent)

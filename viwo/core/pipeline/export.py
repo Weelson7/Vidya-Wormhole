@@ -18,10 +18,10 @@ def kinds(staging: Path) -> dict[str, int]:
 
 def export_one(run, plugin_id: str, game: Path | None = None) -> PluginRun:
     plugin, detection = run.rt.plugins[plugin_id], run.detections[plugin_id]
-    slot_id = plugin.export_slot()
+    ctx = run.ctx(plugin_id, game)
+    slot_id = plugin.export_slot_for(ctx.options)  # an option of this run may turn it on
     if not slot_id:
         return PluginRun(plugin_id, detection)
-    ctx = run.ctx(plugin_id, game)
     ctx.staging.mkdir(parents=True, exist_ok=True)
     run.log(f"Exporting {plugin.manifest.name} assets ({slot_id})", "export")
     outcome, used = run_with_failover(

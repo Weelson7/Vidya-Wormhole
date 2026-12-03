@@ -30,17 +30,25 @@ def members(path: Path, pal: bytes) -> dict[str, tuple[int, str]]:
     _, entries = directory(path)
     index = {id(lump): i for i, lump in enumerate(entries)}
     out: dict[str, tuple[int, str]] = {}
-    with open(path, "rb") as fh:
+    copies = []  # the raw copies `raw_lumps` writes, the lump's own bytes: after the rest, so
+    with open(path, "rb") as fh:  # the names of the converted members stay exactly as before
         for lump, space, map_name in layout(entries):
             fh.seek(lump.offset)
             data = fh.read(lump.size)
             folder, name, suffix, shown = placed(lump, data, space, map_name, pal, False)
             how = "raw" if shown == data else HOW.get(folder, "picture")  # a map's are raw
-            member, n = f"{folder}/{name}{suffix}", 1
-            while member in out:  # the unpacker's next free name
-                member, n = f"{folder}/{name}__{n}{suffix}", n + 1
-            out[member] = (index[id(lump)], how)
+            _add(out, folder, name, suffix, (index[id(lump)], how))
+            copies += [(name, index[id(lump)])] if suffix != ".lmp" else []
+    for name, at in copies:
+        _add(out, "lumps", name, ".lmp", (at, "raw"))
     return out
+
+
+def _add(out: dict, folder: str, name: str, suffix: str, value: tuple) -> None:
+    member, n = f"{folder}/{name}{suffix}", 1
+    while member in out:  # the unpacker's next free name
+        member, n = f"{folder}/{name}__{n}{suffix}", n + 1
+    out[member] = value
 
 
 def _indices(png: bytes, pal: bytes) -> tuple[int, int, list[int | None], tuple[int, int]]:
@@ -127,6 +135,13 @@ def encode(how: str, data: bytes, pal: bytes, offsets: tuple[int, int] = (0, 0))
     return picture(width, height, pixels, tuple(int(v) for v in grab or offsets))
 
 
+def _encoded(member: str, how: str, data: bytes, pal: bytes, kept) -> bytes:
+    try:
+        return encode(how, data, pal, kept)
+    except ValueError as exc:  # the member it stopped at: the WAD is not rebuilt for it
+        raise ValueError(f"{member}: {exc}") from exc
+
+
 def write_wad(path: Path, edits: dict[int, bytes], target: Path) -> None:
     kind, entries = directory(path)
     body, table = bytearray(), bytearray()
@@ -148,12 +163,13 @@ class WadWriter(Packer):
         try:
             pal = palette(container, Path(ctx.game_root))  # where extraction found it
             known, (_, entries) = members(container, pal), directory(container)
-            edits = {}
-            for member, src in edited.items():
+            edits, twice = {}, []
+            for member, src in sorted(edited.items()):  # a raw copy (lumps/) after the rest
                 if member in known:
                     index, how = known[member]
                     kept = offsets_of(read(container, entries[index]))  # if the PNG lost grAb
-                    edits[index] = encode(how, src.read_bytes(), pal, kept)
+                    twice += [member] if index in edits else []
+                    edits[index] = _encoded(member, how, src.read_bytes(), pal, kept)
             write_wad(container, edits, temp)
             os.replace(temp, container)
         except (OSError, ValueError, struct.error, wave.Error) as exc:
@@ -161,6 +177,7 @@ class WadWriter(Packer):
             return Outcome(OutcomeKind.FAILED, error=f"WAD not rebuilt: {exc}"[:300])
         unknown = sorted(set(edited) - set(known))
         notes = (f"{len(unknown)} member(s) the WAD does not hold: not added",) if unknown else ()
+        notes += tuple(f"{m}: its lump was edited twice; this copy is written" for m in twice)
         return Outcome(OutcomeKind.OK, len(edits), notes=notes)
 
     def verify(self, output: Path, edited: dict[str, Path], ctx) -> list[str]:

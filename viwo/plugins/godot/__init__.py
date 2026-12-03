@@ -18,6 +18,7 @@ from .ctex import CtexDecoder  # decode.ctex: imported textures to PNG and back
 from .gdscript import GdreDecompile, engine_version
 from .pck import (
     MAGIC,
+    GdrePckPatch,
     GdreRecover,
     GdreTools,
     GodotPckPacker,
@@ -81,6 +82,10 @@ class GodotPlugin(EnginePlugin):
     def export_slot(self) -> str:
         return "export.godot" if self._recover else ""
 
+    def export_slot_for(self, options) -> str:
+        """`recover` given for one run (--option, the GUI's ENGINE OPTIONS) counts too."""
+        return "export.godot" if option_bool(options, "recover") else ""
+
     def detect(self, probe: GameProbe) -> DetectionResult:
         evidence = []
         if any(probe.head(p, 4) == MAGIC for p in probe.with_suffix(".pck", ".obb")[:20]):
@@ -119,14 +124,14 @@ class GodotPlugin(EnginePlugin):
         return (
             PCK_SLOT,
             EXPORT_SLOT,
-            SlotDefinition("pack.pck", "pack", "godot", "godotpcktool-pack"),
+            SlotDefinition("pack.pck", "pack", "godot", "gdre-pck-patch", "godotpcktool-pack"),
             SlotDefinition("analysis.gdscript", "analysis", "godot", "gdre-decompile"),
             CTEX_SLOT,
         )
 
     def backends(self):
-        backends = (GdreTools(), GodotPckTool(), GodotPckPacker(), GdreRecover(), GdreDecompile())
-        return (*backends, CtexDecoder())
+        backends = (GdreTools(), GodotPckTool(), GdrePckPatch(), GodotPckPacker(), GdreRecover())
+        return (*backends, GdreDecompile(), CtexDecoder())
 
     def pack_slot(self, unarchive_slot: str) -> str:
         return "pack.pck" if unarchive_slot == "unarchive.pck" else ""
