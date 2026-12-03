@@ -4,7 +4,24 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
-## 1.46.13 (2026-12-03)
+## 1.46.14 (2026-12-03)
+The thirteenth feature proof: capture and runtime agents
+(`sqc/proof/features/17-capture-agent.md`, run on 1.46.10 with Chocolate Doom and Team
+Fortress 2). An unattended RenderDoc capture of a Direct3D 11 game and its harvest were right
+(checked against RenderDoc's own replay), and the agent flow worked on stand-in games. What it
+found is fixed:
+- **The CAPTURE view promised that what runs next to the game is journaled and put back, and
+  nothing did**: TF2 wrote four files into its own folder. What the game writes there is now
+  named after every capture, a failed one too, and the result says whether the folder is
+  unchanged; the view no longer claims a restore.
+- **A game that crashed or drew with Direct3D 9 was waited on for two more minutes**, with a
+  message that told nothing: the wait stops when the game ends, and why is said.
+- **An Unreal launcher exe ended the agent run at once and left the game running**: the agent
+  runs the game's own binary.
+- A cancelled capture or agent run reads `cancelled` (it read FAILED or COMPLETE); agent runs
+  hold the workspace's lock; a reused copy is said and never hands back the last run's BepInEx
+  output; a Mono game and a missing executable are refused before a copy is made.
+
 The twelfth feature proof: CLEANUP (`sqc/proof/features/09-cleanup.md`, run on 1.46.11).
 Plan, apply and undo worked on every rule in the CLI and the GUI alike, every undo gave the
 workspace back byte for byte, and Freedoom's 4,100 files take about a second a step. What it

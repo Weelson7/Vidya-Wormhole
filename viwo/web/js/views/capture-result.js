@@ -36,7 +36,7 @@ function thumbs(files) {
 
 export function renderResult(res) {
   const files = res.new || [];
-  return panel(`${code("capture")}.D`, "RESULT", res.gameUnchanged === true ? badge("GAME FOLDER UNTOUCHED", "ok") : badge("GAME FOLDER RESTORED", "ok"),
+  return panel(`${code("capture")}.D`, "RESULT", res.gameUnchanged === false ? badge("THE GAME WROTE IN ITS FOLDER", "warn") : badge("GAME FOLDER UNTOUCHED", "ok"),
     h("div", { class: "stats" },
       stat("GATHERED", fmtNum(res.gathered), "files into the workspace"),
       stat("NEW VS STATIC", fmtNum(res.newVsStatic), "not found by extraction", res.newVsStatic ? "ok" : ""),

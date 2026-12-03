@@ -333,6 +333,14 @@ an option, or turn it into a warning.
   on every undo (doc 5.2 says once); CLEANUP has no CANCEL of its own (JOBS has); `Applied 0
   action(s); undo with --undo <id>` offers an undo of nothing; the CLI text never shows where a
   rename went.
+- [ ] 17: no way to give the game launch arguments or environment variables (`SDL_RENDER_DRIVER`,
+  `-vulkan`); a capture could run from a patched copy, as agents do, so the game's own writes
+  stay out of its folder (the owner's call: some games must run where installed);
+  `alreadyStatic` counts earlier captures too; the GUI shows TOOL NOT INSTALLED for a game with
+  no agent, asks the confirmation every run, and its step strip says GATHER skipped; raw
+  RenderDoc lines; `notCopied` without folders; `.viwo-tools.json` copied into the copy.
+- [ ] 17: not proven: a real IL2CPP or Unreal game under its agent, attended F12, Vulkan and
+  Direct3D 12 captures, TF2 with Steam running.
 - [ ] 03: a duplicate whose name differs only in case is recorded in provenance as
   `png/tex.png` while the file on disk is `Tex.png`.
 - [ ] 03: not proven: a child tool killed by a cancel mid-archive (needs a fixture that keeps

@@ -2,10 +2,12 @@
 captures with RenderDoc's in-game hotkey (F12 / PrtScn); every capture is harvested to PNG."""
 
 import json
+import threading
+import time
 from pathlib import Path
 
 from viwo.contracts.slots import Backend
-from viwo.contracts.types import DependencySpec, Outcome, OutcomeKind
+from viwo.contracts.types import CancelToken, DependencySpec, Outcome, OutcomeKind
 
 RENDERDOCCMD = DependencySpec.of("renderdoccmd")
 RD_PYTHON = DependencySpec.of("rdpython")
@@ -41,6 +43,28 @@ def quiet_ui(host) -> str:
     except (OSError, ValueError) as exc:
         return f"RenderDoc's first-run answers not written ({exc}): a prompt may block it"
     return ""
+
+
+ENDED = (
+    "it may have crashed or closed, or it draws with an API RenderDoc does not capture "
+    "(Direct3D 9, for one): a game that offers Direct3D 11, 12, OpenGL or Vulkan is captured"
+)
+
+
+def _watch(child, cancel, stop, ended: list) -> None:
+    """Stop the trigger helper as soon as the game ends or the run is cancelled."""
+    while not stop.cancelled:
+        if (cancel is not None and cancel.cancelled) or not child.alive():
+            if not child.alive():
+                ended.append(time.monotonic())
+            stop.cancel()
+            return
+        time.sleep(0.5)
+
+
+def _tail(text: str) -> str:
+    kept = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    return " | ".join(kept[-3:])
 
 
 class RenderDocCapture(Backend):
@@ -88,18 +112,25 @@ class RenderDocCapture(Backend):
             f"Launching {exe} under RenderDoc; one frame captured after {after:.0f} s",
             stage="capture",
         )
-        child = ctx.os.process.launch(argv, env=env)
+        child, began = ctx.os.process.launch(argv, env=env), time.monotonic()
+        stop, ended = CancelToken(), []
+        watch = threading.Thread(target=_watch, args=(child, ctx.cancel, stop, ended), daemon=True)
+        watch.start()
         try:
             done = ctx.os.process.run(
                 [*py.argv_prefix, str(TRIGGER), str(after), str(after + 120)],
                 timeout=after + 180,
-                cancel=ctx.cancel,
+                cancel=stop,
                 env={"VIWO_RD_DELAY": str(after), "VIWO_RD_TIMEOUT": str(after + 120)},
             )
         finally:
+            stop.cancel()
             child.kill()
-        ctx.log(f"Trigger helper exit {done.returncode}; stopped {exe}", stage="capture")
-        return (done.stderr or done.stdout or "the trigger helper took no capture")[-300:]
+        if ended and not (ctx.cancel is not None and ctx.cancel.cancelled):
+            gone = ended[0] - began
+            return f"{exe} ended {gone:.0f} s after its start, before a frame was captured: {ENDED}"
+        ctx.log(f"Stopped {exe}", stage="capture")
+        return _tail(done.stderr or done.stdout) or "the trigger helper took no capture"
 
     @staticmethod
     def _harvest(py, files: list[Path], staging: Path, ctx) -> int:

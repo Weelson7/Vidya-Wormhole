@@ -84,6 +84,9 @@ def runtime_job(app: App, d: dict, kind: str) -> dict:
         script=path_param(d, "scriptPath") or Path(""),
     )
     where = {"workspace": app.workspace, "game": path_param(d, "gamePath")}
+    if kind == "agent":  # it writes into the workspace: one run at a time (busy)
+        fn = lambda s, c: {"success": True, **run(app.rt, kind, req, s, c)}  # noqa: E731
+        return app.locked_job("agent", app.workspace, fn, game=where["game"])
     return app.job(kind, lambda jid, s, c: {"success": True, **run(app.rt, kind, req, s, c)}, where)
 
 

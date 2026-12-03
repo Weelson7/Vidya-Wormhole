@@ -48,6 +48,9 @@ class Ue4ssAgent(RuntimeAgent):
     def accepts(self, copy: Path, exe: Path) -> str:
         return "" if shipping(copy, exe) else "no <Project>/Binaries/Win64/*-Shipping.exe"
 
+    def launched(self, copy: Path, exe: Path) -> Path:
+        return shipping(copy, exe) or exe  # a launcher exits at once: the game itself is run
+
     def install(self, copy: Path, exe: Path, ctx) -> list[str]:
         win64 = shipping(copy, exe).parent
         for stale in (DONE, *OUTPUTS):  # a reused copy: only this run's files may count

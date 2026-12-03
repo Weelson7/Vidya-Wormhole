@@ -15,8 +15,14 @@ class RuntimeAgent(Backend):
     families = frozenset({"runtime"})
 
     def accepts(self, copy: Path, exe: Path) -> str:
-        """ "" when this agent fits the game copy, else why not (shown to the user)."""
+        """ "" when this agent fits the game (asked of the game before a copy is made, and of
+        the copy), else why not (shown to the user)."""
         return ""
+
+    def launched(self, copy: Path, exe: Path) -> Path:
+        """The executable to run in the copy: the game's own binary when `exe` is a launcher
+        that starts it and exits (the run waits on what it started)."""
+        return exe
 
     @abstractmethod
     def install(self, copy: Path, exe: Path, ctx) -> list[str]:

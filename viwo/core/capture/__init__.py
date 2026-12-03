@@ -103,6 +103,8 @@ def _run(rt, req: CaptureRequest, known: set[str], sink, cancel) -> tuple:
             outcome, used = run_with_failover(
                 binding, rt.backends, call, into=ctx.staging, cancel=ctx.cancel
             )
+        if ctx.cancel is not None and ctx.cancel.cancelled:
+            raise ViwoError("cancelled", "capture cancelled: the game was stopped")
         if not outcome.ok:
             raise ViwoError("failed", outcome.error or "capture failed")
         if outcome.fallback:
@@ -117,6 +119,9 @@ def _run(rt, req: CaptureRequest, known: set[str], sink, cancel) -> tuple:
         staging.drop(work)
 
 
+GAME_WROTE = "the capture (the game itself wrote there; ViWo puts nothing back)"
+
+
 def capture(rt, req: CaptureRequest, sink=None, cancel=None) -> dict:
     if not ws.inside(req.game, req.exe) or not req.exe.is_file():  # policy covers the game only
         raise ViwoError("refused", "the executable must be a file inside the game folder")
@@ -124,11 +129,17 @@ def capture(rt, req: CaptureRequest, sink=None, cancel=None) -> dict:
     warnings = check(rt, req.game, req.confirmed, sensitive_plugins(rt, req.game))
     known = _prepare(rt, req)
     before = snapshot(req.game)  # the game runs in its own folder: what it writes there is said
-    gathered, used, job, same = _run(rt, req, known, sink, cancel)
+    try:
+        gathered, used, job, same = _run(rt, req, known, sink, cancel)
+    except ViwoError as exc:  # said with the failure too: the game may have written there
+        if changed := change_warning(before, snapshot(req.game), GAME_WROTE):
+            tell(sink, changed, "report", "warn")
+            raise ViwoError(exc.code, f"{exc.message}; {changed}", exc.owner, exc.hint) from exc
+        raise
     if gathered.unreadable:  # the OS refused them (an antivirus, a lock): said, never dropped
         warnings = [*warnings, f"{len(gathered.unreadable)} captured file(s) not collected: "
                     f"{', '.join(gathered.unreadable[:5])}"]  # fmt: skip
-    if changed := change_warning(before, snapshot(req.game), "the capture (the game wrote there)"):
+    if changed := change_warning(before, snapshot(req.game), GAME_WROTE):
         warnings = [*warnings, changed]
         tell(sink, changed, "report", "warn")
     new = gathered.provenance
@@ -143,6 +154,7 @@ def capture(rt, req: CaptureRequest, sink=None, cancel=None) -> dict:
         "newVsStatic": len(new),
         "new": [p["path"] for p in new][:200],
         "warnings": warnings,
+        "gameUnchanged": not changed,  # ViWo writes nothing there; the game itself may
         "context": record_context(rt),  # effective ini, bindings, tool versions (doc 12.3)
     }
     (req.workspace / ws.RUNS_DIR).mkdir(parents=True, exist_ok=True)

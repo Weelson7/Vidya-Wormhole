@@ -61,9 +61,17 @@ RuntimeAgent (family runtime; owned by the engine's plugin)
                                                    question pre-answered; leftovers of a previous run removed
   finished(copy, exe) -> bool
   outputs(copy, exe) -> [Path]
+  launched(copy, exe) -> Path                      the binary to run: the game's own when exe is
+                                                   a launcher that starts it and exits (UE4SS)
 ```
 
-Core (`viwo/core/capture/agents.py`): pick the agent of the plugin that detects the game, make or
+An agent run holds the workspace's lock (a second one answers `busy`). A cancel ends it as
+`cancelled`. A capture waits on the game: when the game ends before a frame is captured, the
+wait stops at once and the reason is said (a crash, or an API RenderDoc does not capture, such
+as Direct3D 9).
+
+Core (`viwo/core/capture/agents.py`): pick the agent of the plugin that detects the game, ask it
+of the game (`accepts`) and check the executable is there before anything is copied, make or
 reuse a patched copy (default `<workspace>.agent-copy` beside the workspace, `--copy` to choose),
 install the agent, start the copy windowed as a tracked child, report progress every 30 s, stop
 it when the agent is finished or at `--timeout`, copy the outputs into the workspace. An
@@ -80,8 +88,13 @@ their folders when `av_exclusions = on` (doc 1, `viwo/core/scan_exclusions.py`).
 
 ## 11.5 The game-folder rule
 
-The game folder is only read. An agent installs into a marked patched copy (doc 18), made once
-and reused; the copy and the workspace pass the game-folder guard first (doc 3.1). A run on a
+The game folder is only read by ViWo. A capture runs the game where it is installed (a game
+may need its own folder): what the game itself writes there during the run (its config, a
+`steam_appid.txt`) is compared before and after and named after every capture, a failed or
+cancelled one too, and the result says whether the folder is unchanged; ViWo puts nothing
+back. An agent installs into a marked patched copy (doc 18), made once and reused (the reuse is
+said: a game updated since is not in the copy); the copy and the workspace pass the game-folder
+guard first (doc 3.1). A run on a
 process id (dump, trace, hook, profile) and `record` have no game path: `.runtime/` goes
 under the folder named, whatever it is (doc 3.1). Attaching to a running process writes nothing into the game. x64dbg debugs the
 game's own process, not a copy (live patching needs the real process): what the user then

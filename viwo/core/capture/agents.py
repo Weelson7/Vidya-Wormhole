@@ -15,10 +15,14 @@ from ..context import core_context
 from ..pipeline.guard import guarded
 from ..pipeline.probe import FolderProbe
 from ..pipeline.runner import detect_all
-from ..roundtrip import prepare_copy
+from ..roundtrip import MARKER, prepare_copy
 from .runtime import RuntimeRequest, _enabled, runtime_dir
 
 REPORT_EVERY = 30  # seconds between "still waiting" events
+REUSED = (
+    "the patched copy {copy} is reused as it was made: a game updated since is not in it "
+    "(delete the copy, or give --copy, for a fresh one)"
+)
 
 
 def agent_for(rt, game: Path) -> RuntimeAgent:
@@ -82,16 +86,28 @@ def _unfinished(agent: str, files: list[Path], req: RuntimeRequest, ctx) -> list
     return [text]
 
 
+def _checked(agent: RuntimeAgent, req: RuntimeRequest) -> RuntimeAgent:
+    """Asked of the game, before anything is copied: the executable is there, the agent fits."""
+    if not req.exe.is_file():
+        raise ViwoError("not_found", f"no executable at {req.exe}", hint="the game's own .exe")
+    if why := agent.accepts(req.game, req.exe):
+        raise ViwoError("unavailable", f"{agent.backend_id}: {why}")
+    return agent
+
+
 def run_agent(rt, req: RuntimeRequest, sink=None, cancel=None) -> dict:
     _enabled(rt)
     copy = (req.copy or req.workspace.parent / f"{req.workspace.name}.agent-copy").resolve()
     guarded(req.game, copy, "patched copy", rt.temp_root)  # first, as prepare_copy does again
-    agent = agent_for(rt, req.game)
-    target = copy / _exe_in_game(req)  # refused before anything is copied
-    left = prepare_copy(rt, req.game, copy, sink, "agent", reuse=True)
-    if why := agent.accepts(copy, target):
-        raise ViwoError("unavailable", f"{agent.backend_id}: {why}")
+    agent = _checked(agent_for(rt, req.game), req)
+    target = copy / _exe_in_game(req)
+    reused = (copy / MARKER).is_dir()
+    left = prepare_copy(rt, req.game, copy, (sink, cancel), "agent", reuse=True)
+    target = agent.launched(copy, target)
     ctx = core_context(rt, "agent", copy, rt.temp_root, sink, cancel)
+    said = [REUSED.format(copy=copy)] if reused else []
+    for line in said:
+        ctx.log(line, "warn", "agent")
     ctx.log(f"Installing {agent.backend_id} into {copy}", stage="agent")
     args = agent.install(copy, target, ctx)
     ctx.log(f"Running {target.name} until {agent.backend_id} is done", stage="agent")
@@ -100,8 +116,10 @@ def run_agent(rt, req: RuntimeRequest, sink=None, cancel=None) -> dict:
         done = _wait(agent, copy, target, child, req, ctx)
     finally:
         child.kill()
+    if ctx.cancel is not None and ctx.cancel.cancelled and not done:
+        raise ViwoError("cancelled", f"{agent.backend_id} cancelled: the game was stopped")
     found = agent.outputs(copy, target)
-    warnings = [] if done else _unfinished(agent.backend_id, found, req, ctx)
+    warnings = said + ([] if done else _unfinished(agent.backend_id, found, req, ctx))
     out = runtime_dir(req.workspace, "agent", agent.backend_id, game=req.game)
     files = [Path(shutil.copy2(f, out / f.name)) for f in found]
     ctx.log(f"Collected {len(files):,} file(s) into {out}", stage="agent")

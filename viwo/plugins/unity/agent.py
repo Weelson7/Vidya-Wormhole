@@ -30,6 +30,7 @@ class BepInExAgent(RuntimeAgent):
         source = Path(ctx.os.tools.locate(BEPINEX).path).parent
         shutil.copytree(source, exe.parent, dirs_exist_ok=True)
         self._log(exe).unlink(missing_ok=True)  # a reused copy: the last run's log is not done
+        shutil.rmtree(exe.parent / "BepInEx" / "interop", ignore_errors=True)  # nor its output
         config = exe.parent / "BepInEx" / "config" / "BepInEx.cfg"
         config.parent.mkdir(parents=True, exist_ok=True)
         if not config.is_file():
