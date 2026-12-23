@@ -4,6 +4,13 @@ Versions follow `va.b.c` (`tools/version.py`): `a` product release, `b` feature,
 commit. Each tag's commit message carries the full list; this file keeps what changed for a user
 or a maintainer. Newest first.
 
+## 1.46.15 (2026-12-23)
+Hand-over: the feature proof's plan, brief and GUI harness move into the repository
+(`sqc/proof/QUEUE.md`, `BRIEF.md`, `ui/`, `briefs/`), with the evidence of proof 10 (static
+analysis, run on 1.46.12; its findings are not fixed yet) and the partial evidence of proof 18
+(runtime tools; its agent was stopped by a usage limit). `todo.md` section 0 says what the next
+session does.
+
 ## 1.46.14 (2026-12-03)
 The thirteenth feature proof: capture and runtime agents
 (`sqc/proof/features/17-capture-agent.md`, run on 1.46.10 with Chocolate Doom and Team

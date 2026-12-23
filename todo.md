@@ -3,6 +3,69 @@
 Two lists: the defects the SQC rebuild found (2026-11-23), and the capability gaps parked earlier.
 Nothing here is started unless it says so. The owner decides what to take.
 
+## 0. Next session (written 2026-12-23; the local checkout of 2026-12-03 is being removed)
+
+Everything needed is in the remote: branch `makeover` and tags `v1.46.0`..`v1.46.14`, the proof
+evidence (`sqc/proof/features/`), the proof plan (`sqc/proof/QUEUE.md`), the agents' brief
+(`sqc/proof/BRIEF.md`), the GUI harness (`sqc/proof/ui/`) and the other briefs
+(`sqc/proof/briefs/`). Two old stashes of 2026-11-23 (Android plugin, content search: both
+committed later in 1.39/1.40) are kept as branches `archive/stash-2026-11-23-android` and
+`archive/stash-2026-11-23-search`; delete them once nobody needs them.
+
+### 0.1 Set up again on a fresh clone (Windows)
+- [ ] `git clone` the repo, `git checkout makeover`; `py -3.10 -m venv .venv`, then
+  `pip install -e ".[unity,sevenzip,renpy,isolation,dev]"` (CLAUDE.md, "Commands").
+- [ ] `third_party/` (4.9 GB of pinned tools, gitignored) comes back by itself on the first run
+  (`auto_install = on`) or with `viwo install <id>`; jadx and a Python 3.10 build of angr were
+  never installed here (`viwo install jadx`, `viwo install angr`).
+- [ ] `Test-games/` (gitignored): the free Freedoom 1/2 WADs and Chocolate Doom 3.1.0, downloaded
+  once by the owner; put them back under `Test-games/freedoom` and `Test-games/chocolate-doom/engine`.
+- [ ] The proof worktrees: `git worktree add ../viwo-a1 --detach <newest tag>` and `../viwo-a2`
+  (ports 8291/9351 and 8292/9352, as `sqc/proof/BRIEF.md` says).
+
+### 0.2 Fix what the proofs found and are not fixed yet
+- [ ] **Proof 10, static analysis** (`sqc/proof/features/10-analysis.md`, run on 1.46.12): D3 two
+  targets whose keys collide (`Game.exe` and `bin\Game.exe`; `a b.exe` and `a-b.exe`) leave one,
+  unsaid (`core/analysis/__init__.py` `targets_for`: `setdefault` on name-only keys; give the
+  second a distinct key when its paths differ); D1 `--slot` errors hide the cause (unknown slot,
+  tool missing with its install hint, kind not taken: `_pick`); D8 a GUI CANCEL reads ANALYSIS
+  FAILED (`_process.py` `failed`, `analysis.js:148`: raise `cancelled` when the token is set);
+  D4 the caps (50 executables, 500 Lua chunks) drop targets unsaid (`plugins/generic`: a
+  `TargetNote`); D5 `--timeout` does not reach GDRE or unrpyc (fixed 3600 s); D2 a bad emulate
+  request is `failed` not `invalid_request` (`emulate.py:68`, `failover.py:56`); D6 a tool's
+  error cut mid-word (last whole lines instead); D11 a hard-killed ViWo leaves Ghidra running;
+  D7, D9, D12 GUI wording, top-level-only artifacts, diff keys `<key>--<key>`.
+- [ ] **Proof 18, runtime tools** (`sqc/proof/features/18-runtime.md`, PARTIAL, run on 1.46.13):
+  the defects named in its rows: D1 a short trace (2-4 s) fails `frida-trace wrote no log`
+  instead of saying it caught nothing; D2 a missing frida-trace or a gone pid blames the log,
+  the cause only in the hint, an empty run folder left; D3 `trace --seconds 0` never ends
+  (refuse `<= 0` as hook does); D4 the soundcard install hint is a dead end on Python 3.10
+  (`pythons.soundcard = 3.12-3.14`); D5 dump/profile errors as raw errno, empty folders left;
+  D6 no `--pid`/`--name` reads `0 processes named ''`; D7 run folders `__1` where doc 11.2
+  says `_1`; D8 `profile --seconds 0` names the wrong cause; D9 a process that exits mid-run is
+  not said (profile samples a dead pid to the end); D10 Ctrl+C during hook drops `hook.log`.
+
+### 0.3 Finish the feature proof, then certify
+- [ ] Run again from the start: **11 workspace-sort-trash** (cut before it wrote anything) and
+  **18 runtime** (finish the rows after 21, then its GUI column).
+- [ ] Still to prove: 12 merger, 16 isolation, 19 attach, 20 changes, 21 server-security-jobs,
+  22 system-tools, 23 guides, 24 desktop-apps-android, 25 safety, 26 ui-shell (pairs and rules
+  in `sqc/proof/QUEUE.md`: two agents at once, never two dynamic-arm features together; move
+  each worktree to the newest tag first; fix each proof's findings with tests and commit through
+  `tools/version.py commit --full` before the next pair).
+- [ ] Then write the readiness certification from `sqc/proof/features/`, saying plainly what
+  could not be proven on this machine (real games of most engines, a real IL2CPP/Unreal game
+  under its agent, Vulkan/D3D12 capture, a guest OS, LibVMI, a second machine, the frozen build).
+
+### 0.4 Waiting on the owner
+- [ ] Four files Team Fortress 2 itself wrote into its folder during proof 17 (`steam_appid.txt`,
+  `tf\cfg\config.cfg`, `tf\cfg\sixense_bindings.cfg`, `tf\trainingprogress.txt`): keep or
+  remove (ViWo writes nothing into a game folder, so it was left).
+- [ ] Should a capture run the game from a patched copy, as agents do, so the game's own writes
+  stay out of its folder (some games must run where they are installed)?
+- [ ] Section F below (refusals and gates with no option), `viwo-node.md` section 11, the repack
+  plan's hash-or-stamp choice, Special K's reasoning (HANDOFF open work).
+
 ## A. SQC findings (2026-11-23)
 
 Found by rewriting the whole SQC suite and running every check that needs neither eyes nor a

@@ -115,6 +115,10 @@ The presentation tools (`tools/presentation/`: `frames.py`, `deck.py`, `tech_pdf
 
 ## Open work
 
+**Next session:** `todo.md` section 0: set up on a fresh clone, fix what proofs 10 and 18 found,
+finish the feature proof (11, 12, 16, 18-26; plan in `sqc/proof/QUEUE.md`, brief in
+`sqc/proof/BRIEF.md`), then write the readiness certification from `sqc/proof/features/`.
+
 **Waiting on the owner**
 - `viwo-node.md` (root): the design for ViWo on several machines, with Docker and Docker
   Swarm; its section 11 lists seven decisions. Nothing of it is built.
